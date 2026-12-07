@@ -372,23 +372,23 @@ Seer → 0 Tokens
 
 Skeptic → 0 Tokens 
 
-### **22. Multiplayer Seer Mode** 
+### **22. Party of Seers Mode** 
 
-Rel-Fi can also be played with multiple Seers. 
+Rel-Fi can also be played with a larger group of three to six. 
 
 In this format: 
 
-- one player becomes the Skeptic 
+- one player becomes the Seer for the round, with a private clue 
 
-- all other players become Seers 
+- everyone else is a Skeptic that round 
 
-Each Seer attempts to convince the Skeptic that their mapping is correct. 
+The Seer maps the statement and their pick is revealed to the table. 
 
-The Skeptic must decide which Seer to trust or whether to go solo. 
+Each Skeptic then decides whether to follow that Seer or answer solo. 
 
 ### **23. Role Rotation** 
 
-To maintain fairness, the Skeptic role rotates each round. 
+To maintain fairness, the Seer role rotates each round. 
 
 Example with four players: 
 

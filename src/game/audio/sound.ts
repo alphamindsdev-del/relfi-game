@@ -1,107 +1,273 @@
 /**
- * Tiny Web Audio synth. No assets. All sounds are generated on the fly.
- * Respects an "on/off" flag from the game store. Audio context unlocks
- * lazily on first user gesture per browser autoplay policy.
+ * Rel-Fi sound effects.
+ *
+ * All synthesised — no audio files. Each effect is layered (transient + body +
+ * tail), sent through the shared reverb, and slightly randomised each time so
+ * repeated taps never sound like a machine gun sample.
+ *
+ * Names are kept stable because screens call `sfx.x()` directly; a few new
+ * ones were added for joins, reveals and the end of a game.
  */
 
-let ctx: AudioContext | null = null;
-let unlocked = false;
+import { ensureEngine, midiToFreq } from './engine'
 
-function getCtx(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  if (!ctx) {
-    const AC = (window.AudioContext || (window as any).webkitAudioContext) as typeof AudioContext | undefined;
-    if (!AC) return null;
-    ctx = new AC();
+export { unlockAudio, isAudioUnlocked } from './engine'
+import type { AudioEngine } from './engine'
+
+type Wave = OscillatorType
+
+function engine(): AudioEngine | null {
+  return ensureEngine()
+}
+
+function sendReverb(e: AudioEngine, node: AudioNode, amount: number) {
+  const send = e.ctx.createGain()
+  send.gain.value = amount
+  node.connect(send).connect(e.reverbIn)
+}
+
+/** A single shaped oscillator hit. */
+function tone(
+  e: AudioEngine,
+  opts: {
+    freq: number
+    at?: number
+    dur?: number
+    type?: Wave
+    gain?: number
+    attack?: number
+    glideTo?: number
+    glideDur?: number
+    detune?: number
+    reverb?: number
+    filter?: number
   }
-  return ctx;
+) {
+  const ctx = e.ctx
+  const t = ctx.currentTime + (opts.at ?? 0)
+  const dur = opts.dur ?? 0.2
+  const osc = ctx.createOscillator()
+  osc.type = opts.type ?? 'sine'
+  osc.frequency.setValueAtTime(opts.freq, t)
+  if (opts.glideTo) {
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(20, opts.glideTo),
+      t + (opts.glideDur ?? dur)
+    )
+  }
+  if (opts.detune) osc.detune.value = opts.detune
+
+  const g = ctx.createGain()
+  const peak = opts.gain ?? 0.12
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(peak, t + (opts.attack ?? 0.006))
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+
+  let tail: AudioNode = g
+  if (opts.filter) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = opts.filter
+    g.connect(f)
+    tail = f
+  }
+  tail.connect(e.sfxBus)
+  if (opts.reverb) sendReverb(e, tail, opts.reverb)
+  osc.connect(g)
+  osc.start(t)
+  osc.stop(t + dur + 0.05)
 }
 
-export function unlockAudio() {
-  const c = getCtx();
-  if (!c) return;
-  if (c.state === "suspended") c.resume();
-  unlocked = true;
+/** Filtered noise burst — used for impacts, whooshes and lock clicks. */
+function noise(
+  e: AudioEngine,
+  opts: {
+    at?: number
+    dur?: number
+    gain?: number
+    type?: BiquadFilterType
+    from?: number
+    to?: number
+    q?: number
+    reverb?: number
+  } = {}
+) {
+  const ctx = e.ctx
+  const t = ctx.currentTime + (opts.at ?? 0)
+  const dur = opts.dur ?? 0.15
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    const decay = 1 - i / len
+    data[i] = (Math.random() * 2 - 1) * decay * decay
+  }
+  const src = ctx.createBufferSource()
+  src.buffer = buffer
+  src.playbackRate.value = 0.9 + Math.random() * 0.2
+
+  const filter = ctx.createBiquadFilter()
+  filter.type = opts.type ?? 'bandpass'
+  filter.Q.value = opts.q ?? 1.1
+  filter.frequency.setValueAtTime(opts.from ?? 1200, t)
+  if (opts.to) filter.frequency.exponentialRampToValueAtTime(opts.to, t + dur)
+
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(opts.gain ?? 0.07, t)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+
+  src.connect(filter).connect(g).connect(e.sfxBus)
+  if (opts.reverb) sendReverb(e, g, opts.reverb)
+  src.start(t)
+  src.stop(t + dur)
 }
 
-type ToneOpts = {
-  freq: number;
-  duration: number;
-  type?: OscillatorType;
-  gain?: number;
-  attack?: number;
-  release?: number;
-  slideTo?: number;
-};
-
-function tone({ freq, duration, type = "sine", gain = 0.15, attack = 0.005, release = 0.08, slideTo }: ToneOpts) {
-  const c = getCtx();
-  if (!c || !unlocked) return;
-  const now = c.currentTime;
-  const osc = c.createOscillator();
-  const g = c.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-  g.gain.setValueAtTime(0, now);
-  g.gain.linearRampToValueAtTime(gain, now + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + duration + release);
-  osc.connect(g).connect(c.destination);
-  osc.start(now);
-  osc.stop(now + duration + release + 0.02);
+/** Bell-like partial stack for rewards and reveals. */
+function bell(e: AudioEngine, midi: number, at: number, gain = 0.09, dur = 1.1) {
+  const base = midiToFreq(midi)
+  tone(e, { freq: base, at, dur, type: 'triangle', gain, reverb: 0.35, filter: 5200 })
+  tone(e, { freq: base * 2.01, at: at + 0.004, dur: dur * 0.7, type: 'sine', gain: gain * 0.5 })
+  tone(e, { freq: base * 3.02, at: at + 0.008, dur: dur * 0.4, type: 'sine', gain: gain * 0.22 })
 }
 
-function noise(duration = 0.15, gain = 0.08) {
-  const c = getCtx();
-  if (!c || !unlocked) return;
-  const buffer = c.createBuffer(1, c.sampleRate * duration, c.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-  const src = c.createBufferSource();
-  src.buffer = buffer;
-  const g = c.createGain();
-  g.gain.value = gain;
-  const filter = c.createBiquadFilter();
-  filter.type = "highpass";
-  filter.frequency.value = 800;
-  src.connect(filter).connect(g).connect(c.destination);
-  src.start();
-}
+const jitter = (amount: number) => (Math.random() * 2 - 1) * amount
 
 export const sfx = {
-  lock() {
-    tone({ freq: 220, duration: 0.05, type: "square", gain: 0.18 });
-    tone({ freq: 90, duration: 0.12, type: "triangle", gain: 0.22, slideTo: 60 });
-    noise(0.08, 0.06);
+  /** Generic UI click — used on buttons that don't need more weight. */
+  click() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 880 + jitter(30), dur: 0.05, type: 'triangle', gain: 0.05 })
+    noise(e, { dur: 0.03, gain: 0.02, from: 3200, q: 0.8 })
   },
-  tick() {
-    tone({ freq: 1200, duration: 0.02, type: "square", gain: 0.06 });
-  },
-  heartbeat() {
-    tone({ freq: 80, duration: 0.08, type: "sine", gain: 0.2 });
-    setTimeout(() => tone({ freq: 60, duration: 0.1, type: "sine", gain: 0.15 }), 140);
-  },
-  reveal() {
-    [329, 415, 523, 659].forEach((f, i) =>
-      setTimeout(() => tone({ freq: f, duration: 0.18, type: "triangle", gain: 0.12 }), i * 80)
-    );
-  },
-  tokenSmall() {
-    tone({ freq: 660, duration: 0.08, type: "triangle", gain: 0.12 });
-    setTimeout(() => tone({ freq: 880, duration: 0.1, type: "triangle", gain: 0.12 }), 60);
-  },
-  tokenBig() {
-    [523, 659, 784, 1046].forEach((f, i) =>
-      setTimeout(() => tone({ freq: f, duration: 0.12, type: "triangle", gain: 0.15 }), i * 60)
-    );
-  },
+
   hover() {
-    tone({ freq: 900, duration: 0.02, type: "sine", gain: 0.04 });
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 1180 + jitter(60), dur: 0.035, type: 'sine', gain: 0.022 })
   },
+
   select() {
-    tone({ freq: 520, duration: 0.05, type: "triangle", gain: 0.1 });
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 520, dur: 0.07, type: 'triangle', gain: 0.07, filter: 3200 })
+    tone(e, { freq: 780, at: 0.03, dur: 0.09, type: 'sine', gain: 0.05 })
   },
+
+  /** Heavy mechanical lock: click transient, body thud, metallic tail. */
+  lock() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.06, gain: 0.1, type: 'highpass', from: 2400 })
+    tone(e, { freq: 180, glideTo: 70, glideDur: 0.14, dur: 0.18, type: 'square', gain: 0.1, filter: 900 })
+    tone(e, { freq: 96, glideTo: 58, dur: 0.26, type: 'sine', gain: 0.17 })
+    tone(e, { freq: 1240, at: 0.02, dur: 0.2, type: 'triangle', gain: 0.025, reverb: 0.2 })
+  },
+
+  tick() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 1600 + jitter(80), dur: 0.025, type: 'square', gain: 0.035, filter: 6000 })
+  },
+
+  heartbeat() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 78, glideTo: 52, dur: 0.16, type: 'sine', gain: 0.2 })
+    tone(e, { freq: 62, glideTo: 44, at: 0.15, dur: 0.2, type: 'sine', gain: 0.14 })
+  },
+
+  /** Rising swell + chime when the correct mapping is revealed. */
+  reveal() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.7, gain: 0.05, type: 'bandpass', from: 300, to: 4200, q: 0.8, reverb: 0.4 })
+    ;[60, 64, 67, 72].forEach((m, i) => bell(e, m, 0.22 + i * 0.09, 0.075))
+    tone(e, { freq: 55, dur: 0.9, type: 'sine', gain: 0.16 })
+  },
+
+  tokenSmall() {
+    const e = engine()
+    if (!e) return
+    bell(e, 84, 0, 0.055, 0.5)
+    bell(e, 88, 0.06, 0.045, 0.45)
+  },
+
+  tokenBig() {
+    const e = engine()
+    if (!e) return
+    ;[72, 76, 79, 84, 88].forEach((m, i) => bell(e, m, i * 0.07, 0.07, 0.9))
+    tone(e, { freq: 48, dur: 0.6, type: 'sine', gain: 0.12 })
+  },
+
+  correct() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 660, dur: 0.1, type: 'triangle', gain: 0.07 })
+    tone(e, { freq: 990, at: 0.08, dur: 0.18, type: 'triangle', gain: 0.06, reverb: 0.2 })
+  },
+
+  wrong() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 260, glideTo: 150, dur: 0.22, type: 'sawtooth', gain: 0.06, filter: 900 })
+    noise(e, { dur: 0.18, gain: 0.03, type: 'lowpass', from: 900 })
+  },
+
   roleReveal() {
-    tone({ freq: 180, duration: 0.3, type: "sawtooth", gain: 0.1, slideTo: 440 });
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.55, gain: 0.05, type: 'bandpass', from: 400, to: 2600, q: 1.4, reverb: 0.35 })
+    tone(e, { freq: 110, glideTo: 330, dur: 0.6, type: 'sawtooth', gain: 0.06, filter: 1400 })
+    bell(e, 72, 0.28, 0.06, 1.2)
+    bell(e, 79, 0.36, 0.045, 1.1)
   },
-};
+
+  join() {
+    const e = engine()
+    if (!e) return
+    bell(e, 76, 0, 0.05, 0.5)
+    bell(e, 83, 0.08, 0.04, 0.55)
+  },
+
+  leave() {
+    const e = engine()
+    if (!e) return
+    bell(e, 69, 0, 0.04, 0.4)
+    bell(e, 62, 0.09, 0.035, 0.45)
+  },
+
+  whoosh() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.42, gain: 0.055, type: 'bandpass', from: 2400, to: 420, q: 0.7, reverb: 0.25 })
+  },
+
+  secret() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 220, dur: 0.5, type: 'sine', gain: 0.05, reverb: 0.4 })
+    ;[67, 74, 79].forEach((m, i) => bell(e, m, i * 0.12, 0.04, 1.4))
+  },
+
+  start() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.6, gain: 0.05, type: 'bandpass', from: 260, to: 3200, q: 0.9, reverb: 0.35 })
+    ;[57, 64, 69, 76].forEach((m, i) => {
+      tone(e, { freq: midiToFreq(m), at: i * 0.08, dur: 0.5, type: 'sawtooth', gain: 0.05, filter: 2200, reverb: 0.2 })
+    })
+    tone(e, { freq: 55, dur: 0.7, type: 'sine', gain: 0.14 })
+  },
+
+  /** Final-score fanfare: short, warm, not cheesy. */
+  gameOver() {
+    const e = engine()
+    if (!e) return
+    const chord = [48, 60, 64, 67, 72, 76]
+    chord.forEach((m, i) => {
+      tone(e, { freq: midiToFreq(m), at: i * 0.06, dur: 1.8, type: 'triangle', gain: 0.06, filter: 4200, reverb: 0.3 })
+    })
+    noise(e, { dur: 1.2, gain: 0.03, type: 'highpass', from: 3000, reverb: 0.5 })
+  },
+}

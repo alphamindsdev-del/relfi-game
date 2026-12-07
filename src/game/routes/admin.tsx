@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Plus, Trash2, Pencil, Loader2, Image, Type, X, Upload, Check, Video, ExternalLink, Images, Wand2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Pencil, Loader2, Image, Type, X, Upload, Check, Video, ExternalLink, Images, Wand2, Search, ShieldCheck, ShieldOff } from "lucide-react";
 import * as api from "../lib/api";
 import { useAuth } from "../state/auth-store";
-import type { ApiCategory, ApiDeck, ApiStatementCard, ApiPendingCard } from "../lib/types";
+import type { ApiCategory, ApiDeck, ApiStatementCard, ApiPendingCard, ApiUser } from "../lib/types";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/admin")({
 function Admin() {
   const user = useAuth((s) => s.user);
   const loadSession = useAuth((s) => s.loadSession);
-  const [tab, setTab] = useState<"categories" | "decks" | "cards" | "tutorial">("categories");
+  const [tab, setTab] = useState<"categories" | "decks" | "cards" | "team" | "tutorial">("categories");
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [decks, setDecks] = useState<ApiDeck[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState<string>("");
@@ -219,7 +219,7 @@ function Admin() {
 
       <div className="mx-auto max-w-6xl px-6 py-8">
         <div className="mb-6 flex gap-2">
-          {(["categories", "decks", "cards", "tutorial"] as const).map((t) => (
+          {(["categories", "decks", "cards", "team", "tutorial"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -237,7 +237,7 @@ function Admin() {
             <div className="mb-4 flex items-center justify-between">
               <div className="font-display text-lg font-bold">Categories ({categories.length})</div>
               <button
-                onClick={() => setEditingCategory({ name: '', color_hex: '#8B5CF6', short_code: '', icon_key: '', definition: '' })}
+                onClick={() => setEditingCategory({ name: '', color_hex: '#4ECDC4', short_code: '', icon_key: '', definition: '' })}
                 className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-sm font-bold text-primary-foreground"
               >
                 <Plus className="h-4 w-4" /> New category
@@ -462,6 +462,8 @@ function Admin() {
           </div>
         )}
 
+        {tab === "team" && <TeamTab />}
+
         {tab === "tutorial" && <TutorialTab />}
       </div>
 
@@ -499,7 +501,7 @@ function Admin() {
                 <label className="text-xs uppercase tracking-widest text-muted-foreground">Color</label>
                 <input
                   type="color"
-                  value={editingCategory.color_hex || '#8B5CF6'}
+                  value={editingCategory.color_hex || '#4ECDC4'}
                   onChange={(e) => setEditingCategory({ ...editingCategory, color_hex: e.target.value })}
                   className="mt-1 h-11 w-full rounded-2xl border bg-background/50 p-1 outline-none focus:border-primary"
                 />
@@ -853,6 +855,112 @@ function CardEditorModal({
       </div>
     </div>
   );
+}
+
+function TeamTab() {
+  const [users, setUsers] = useState<ApiUser[]>([])
+  const [query, setQuery] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [error, setError] = useState("")
+  const me = useAuth((s) => s.user)
+
+  useEffect(() => {
+    let cancelled = false
+    const t = setTimeout(() => {
+      setLoading(true)
+      api.getAdminUsers(query.trim() || undefined)
+        .then((list) => { if (!cancelled) { setUsers(list); setError("") } })
+        .catch((e: any) => { if (!cancelled) setError(e.message || "Could not load accounts") })
+        .finally(() => { if (!cancelled) setLoading(false) })
+    }, 250)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [query])
+
+  async function toggleRole(user: ApiUser) {
+    const next = user.role === "admin" ? "player" : "admin"
+    setBusyId(user.id)
+    setError("")
+    try {
+      const updated = await api.setUserRole(user.id, next)
+      setUsers((list) => list.map((u) => (u.id === user.id ? { ...u, role: updated.role ?? next } : u)))
+    } catch (e: any) {
+      setError(e.message || "Could not change that account")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="font-display text-lg font-bold">Team authorisation</div>
+          <p className="mt-1 max-w-xl text-xs text-muted-foreground">
+            Admins can manage decks and questions, and get the in-game admin editor.
+            Promote every Commons admin here — or list their emails in the backend
+            <span className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">ADMIN_EMAILS</span>
+            secret so they are promoted automatically when they sign in.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-full border bg-background/40 px-3 py-2">
+          <Search className="h-3.5 w-3.5 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name or email"
+            className="w-44 bg-transparent text-sm outline-none"
+          />
+        </div>
+      </div>
+
+      {error && <p className="mb-3 text-xs text-destructive">{error}</p>}
+
+      <div className="overflow-hidden rounded-3xl border bg-card">
+        {loading && users.length === 0 ? (
+          <div className="grid place-items-center py-16">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          </div>
+        ) : users.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">No accounts found.</p>
+        ) : (
+          <ul>
+            {users.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center gap-3 border-b border-white/5 p-3 last:border-0">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xs font-bold text-primary">
+                  {u.display_name.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">
+                    {u.display_name}
+                    {me?.id === u.id && <span className="ml-1 text-[10px] uppercase tracking-widest text-primary">you</span>}
+                  </div>
+                  <div className="truncate text-[11px] text-muted-foreground">{u.email || "no email (embedded account)"}</div>
+                </div>
+                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest ${u.role === "admin" ? "bg-primary/20 text-primary" : "border text-muted-foreground"}`}>
+                  {u.role}
+                </span>
+                <button
+                  onClick={() => toggleRole(u)}
+                  disabled={busyId === u.id || (me?.id === u.id && u.role === "admin")}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold hover:bg-card disabled:opacity-40"
+                >
+                  {busyId === u.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : u.role === "admin" ? (
+                    <ShieldOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  )}
+                  {u.role === "admin" ? "Remove admin" : "Make admin"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function TutorialTab() {

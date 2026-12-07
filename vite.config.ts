@@ -7,6 +7,20 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // Dev only: proxy API + websockets to a locally running worker
+  // (`cd backend && npm run dev`). In production the client talks to the
+  // deployed worker directly, so this has no effect on the build.
+  vite: {
+    server: {
+      proxy: {
+        "/api": {
+          target: "http://127.0.0.1:8787",
+          changeOrigin: true,
+          ws: true,
+        },
+      },
+    },
+  },
   tanstackStart: {
     router: {
       entry: "game/routes/router",

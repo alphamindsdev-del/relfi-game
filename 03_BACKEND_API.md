@@ -119,7 +119,7 @@ LEADERBOARD
 ### Role rotation
 - **Solo mode**: every player independently answers every round, no rotation needed
 - **Seer & Skeptic (2p)**: roles swap each round
-- **Multiplayer Seer (3-6p)**: Skeptic role rotates round-robin; all non-Skeptics are Seers that round — Durable Object keeps a simple `skeptic_index` counter in its storage, increments each round
+- **Party of Seers (`multiplayer_seer`, 3-6p)**: exactly one Seer per round, rotating round-robin; everyone else is a Skeptic who can follow that Seer's revealed pick or answer solo — same lock/reveal protocol as Seer & Skeptic, with the rotation index incremented each round
 
 ### Scoring (configurable constants, not hardcoded logic — store as room/deck settings so a client could tune payouts later)
 ```

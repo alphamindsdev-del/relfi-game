@@ -6,7 +6,7 @@ const roleMeta: Record<Role, { title: string; blurb: string; color: string; Icon
   seer: {
     title: "Seer",
     blurb: "You've been slipped a private clue. Convince the group without giving yourself away.",
-    color: "#8B5CF6",
+    color: "#4ECDC4",
     Icon: Eye,
   },
   skeptic: {

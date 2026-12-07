@@ -73,7 +73,17 @@ export function SecretRoomModal({
                 <div>
                   <div className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">The answer is</div>
                   <div className="flex">
-                    <CategoryChip category={categories.find((c) => c.id === clue.categoryId)!} selected size="lg" />
+                    {categories.find((c) => c.id === clue.categoryId) ? (
+                      <CategoryChip
+                        category={categories.find((c) => c.id === clue.categoryId)!}
+                        selected
+                        size="lg"
+                      />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        This clue points at a pattern that is no longer in the deck.
+                      </p>
+                    )}
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
                     You know the truth. Don't be too obvious. Persuade the others to follow your pick.

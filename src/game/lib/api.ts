@@ -10,7 +10,12 @@ import type {
   ApiUserStats,
 } from './types'
 
-const API_BASE = 'https://relfi-games.alphamindsdev.workers.dev/api'
+const DEFAULT_API_BASE = 'https://relfi-games.alphamindsdev.workers.dev/api'
+
+/** Override with VITE_RELFI_API_URL to point the client at a local worker. */
+export const API_BASE = (
+  (import.meta as any).env?.VITE_RELFI_API_URL || DEFAULT_API_BASE
+).replace(/\/$/, '')
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null
@@ -43,10 +48,24 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: 'Unknown error' }))
-    throw new ApiError(res.status, body.code || 'API_ERROR', body.error || 'Request failed')
+    throw new ApiError(res.status, body.code || 'API_ERROR', errorText(body.error, res.status))
   }
 
   return res.json()
+}
+
+/** Validation errors arrive as objects; never render "[object Object]" to a player. */
+function errorText(error: unknown, status: number): string {
+  if (typeof error === 'string' && error) return error
+  if (error && typeof error === 'object') {
+    const e = error as any
+    const issue = e.issues?.[0]?.message || e.fieldErrors && Object.values(e.fieldErrors)[0]
+    const first = Array.isArray(issue) ? issue[0] : issue
+    if (typeof first === 'string' && first) return first
+  }
+  if (status === 401) return 'Please sign in again.'
+  if (status === 403) return 'Your account is not allowed to do that.'
+  return 'Something went wrong. Please try again.'
 }
 
 export class ApiError extends Error {
@@ -334,4 +353,18 @@ export async function updateMe(data: { display_name?: string; avatar_url?: strin
 
 export async function getMyStats(): Promise<ApiUserStats> {
   return request('/users/me/stats')
+}
+
+// ===== Admin: accounts =====
+
+export async function getAdminUsers(query?: string): Promise<ApiUser[]> {
+  const qs = query ? `?q=${encodeURIComponent(query)}` : ''
+  return request(`/admin/users${qs}`)
+}
+
+export async function setUserRole(id: string, role: 'player' | 'admin'): Promise<ApiUser> {
+  return request(`/admin/users/${id}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify({ role }),
+  })
 }

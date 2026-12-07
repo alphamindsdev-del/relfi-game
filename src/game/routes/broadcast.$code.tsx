@@ -6,8 +6,7 @@ import { Avatar } from "../components/Avatar";
 import { TokenCounter } from "../components/TokenCounter";
 import { CategoryChip } from "../components/CategoryChip";
 import type { WsServerEvent, Category, Player as PlayerType } from "../lib/types";
-
-const WS_BASE = 'wss://relfi-games.alphamindsdev.workers.dev/api/rooms'
+import { WS_BASE } from "../lib/ws";
 
 function mapPhase(backendPhase: string): string {
   const map: Record<string, string> = {
@@ -309,7 +308,7 @@ function RevealContent({ revealData, players }: { revealData: any; players: Play
   const correctCat = {
     id: revealData.correctCategoryId,
     name: revealData.correctCategoryName || 'Correct',
-    color: '#8B5CF6',
+    color: '#4ECDC4',
     icon: 'Circle',
     definition: '',
   }

@@ -10,6 +10,7 @@ import { roomsRoutes } from './routes/rooms'
 import { usersRoutes } from './routes/users'
 import { wsTicketRoute } from './routes/ws-ticket'
 import { uploadRoutes } from './routes/upload'
+import { adminRoutes } from './routes/admin'
 import type { JwtPayload } from './lib/jwt'
 
 export type Env = {
@@ -22,6 +23,10 @@ export type Env = {
   ROOM_STATE: DurableObjectNamespace<import('./durable/RoomState').RoomState>
   JWT_SECRET: string
   ALPHAMINDS_AUTH_URL?: string
+  /** Comma-separated allowlist of admin emails / @domains (see routes/auth.ts). */
+  ADMIN_EMAILS?: string
+  /** Extra allowed browser origins, comma separated. Wildcards like https://*.example.com work. */
+  ALLOWED_ORIGINS?: string
   ENVIRONMENT: 'development' | 'production'
 }
 
@@ -34,27 +39,38 @@ declare module 'hono' {
 const app = new Hono<{ Bindings: Env }>()
 
 app.use('*', logger())
+function isAllowedOrigin(origin: string, env: Env): boolean {
+  const allowed = [
+    'https://relfigames.com',
+    'https://www.relfigames.com',
+    'https://*.alphaminds.com',
+    'https://*.alphamindsdev.workers.dev',
+    'https://*.workers.dev',
+    'https://*.pages.dev',
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'http://localhost:8080',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:3000',
+    'http://127.0.0.1:8080',
+    ...(env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  ]
+
+  return allowed.some((entry) => {
+    if (!entry.includes('*')) return origin === entry
+    const [scheme, ...rest] = entry.split('://')
+    const suffix = rest.join('://').replace('*', '')
+    return origin.startsWith(`${scheme}://`) && origin.endsWith(suffix)
+  })
+}
+
 app.use('*', cors({
-  origin: (origin) => {
+  origin: (origin, c) => {
     if (!origin) return '*'
-    const allowed = [
-      'https://relfigames.com',
-      'https://*.alphaminds.com',
-      'https://*.workers.dev',
-      'https://*.pages.dev',
-      'http://localhost:5173',
-      'http://localhost:8080',
-      'http://127.0.0.1:5173',
-      'http://127.0.0.1:8080',
-    ]
-    if (allowed.some((a) => {
-      if (a.includes('*')) {
-        const suffix = a.split('*')[1]
-        return origin.endsWith(suffix)
-      }
-      return origin === a
-    })) return origin
-    return null
+    return isAllowedOrigin(origin, c.env) ? origin : null
   },
   credentials: true,
 }))
@@ -69,6 +85,7 @@ app.route('/api/decks', cardsRoutes)
 app.route('/api/rooms', roomsRoutes)
 app.route('/api/rooms', wsTicketRoute)
 app.route('/api/users', usersRoutes)
+app.route('/api/admin', adminRoutes)
 app.route('/api', uploadRoutes)
 
 export default app

@@ -11,11 +11,11 @@ import type { Env } from '../index'
 export const cardsRoutes = new Hono<{ Bindings: Env }>()
 
 function computeClueFields(data: {
-  clue_type?: string; clue_content?: string;
-  clue_variant?: string; clue_payload?: string | null;
+  clue_type?: string | null; clue_content?: string | null;
+  clue_variant?: string | null; clue_payload?: string | null;
 }): { clue_variant: string; clue_payload: string | null; clue_type: string; clue_content: string | null } {
-  const clueType = data.clue_type || 'none'
-  let clueVariant = data.clue_variant || 'none'
+  const clueType = data.clue_type ?? 'none'
+  let clueVariant = data.clue_variant ?? 'none'
   let cluePayload = data.clue_payload ?? null
 
   if (clueType === 'text' && !clueVariant.startsWith('partial')) {

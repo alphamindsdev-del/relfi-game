@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, X, ArrowRight, LogOut, XCircle } from "lucide-react";
+import { ArrowRight, Check, Eye, LogOut, Shield, Sparkles, User, X, XCircle } from "lucide-react";
 import { CategoryChip } from "../components/CategoryChip";
 import { Avatar } from "../components/Avatar";
 import { TokenCounter } from "../components/TokenCounter";
@@ -8,11 +8,19 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { useGame } from "../state/store";
 import { useAuth } from "../state/auth-store";
 import { sfx } from "../audio/sound";
+import type { Role } from "../lib/types";
+
+const ROLE_META: Record<string, { label: string; Icon: typeof Eye }> = {
+  seer: { label: "Seer", Icon: Eye },
+  skeptic: { label: "Skeptic", Icon: Shield },
+  solo: { label: "Solo", Icon: User },
+};
 
 export function Reveal() {
   const categories = useGame((s) => s.categories);
   const players = useGame((s) => s.players);
   const round = useGame((s) => s.round);
+  const youId = useGame((s) => s.youId);
   const hostAdvanceRound = useGame((s) => s.hostAdvanceRound);
   const hostEndGame = useGame((s) => s.hostEndGame);
   const resetGame = useGame((s) => s.resetGame);
@@ -20,34 +28,42 @@ export function Reveal() {
   const soundOn = useGame((s) => s.soundOn);
   const revealData = useGame((s) => s.revealData);
   const frictionExplanation = useGame((s) => s.frictionExplanation);
+  const mode = useGame((s) => s.mode);
   const user = useAuth((s) => s.user);
+
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
 
+  const correctCategoryId: string | undefined = revealData?.correctCategoryId;
+  const correct = categories.find((c) => c.id === correctCategoryId);
+  const youEarned = round[youId]?.awarded ?? 0;
+
   useEffect(() => {
     if (!soundOn) return;
-    const t = setTimeout(() => {
-      const anyBig = Object.values(round).some((r) => r.awarded >= 3);
-      if (anyBig) sfx.tokenBig();
-      else sfx.tokenSmall();
-    }, 900);
+    const anyBig = Object.values(round).some((r) => r.awarded >= 3);
+    const t = setTimeout(() => (anyBig ? sfx.tokenBig() : sfx.reveal()), 650);
     return () => clearTimeout(t);
-  }, [round, soundOn]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soundOn, revealData]);
 
-  if (!revealData) return null;
-  const correctCategoryId: string = revealData.correctCategoryId;
-  const correct = categories.find((c) => c.id === correctCategoryId)!;
-
-  const handleContinue = () => {
-    hostAdvanceRound()
+  if (!revealData) {
+    return (
+      <div className="grid min-h-screen place-items-center px-6 pt-20">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Sparkles className="h-4 w-4 animate-pulse text-primary" /> Revealing the answer…
+        </div>
+      </div>
+    );
   }
 
+  const explanation = frictionExplanation || correct?.definition;
+
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col items-center px-6 pt-16 pb-10">
-      <div className="flex w-full items-center justify-between">
+    <div className="mx-auto w-full max-w-4xl px-5 pb-16 pt-24 md:px-8 md:pt-28">
+      <div className="flex items-center justify-between">
         <button
           onClick={() => setConfirmLeave(true)}
-          className="rounded-full border p-1.5 text-muted-foreground hover:text-foreground hover:bg-card"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:text-foreground"
           title="Leave game"
         >
           <LogOut className="h-4 w-4" />
@@ -55,92 +71,181 @@ export function Reveal() {
         {user && hostUserId && user.id === hostUserId && (
           <button
             onClick={() => setConfirmEnd(true)}
-            className="rounded-full border p-1.5 text-muted-foreground hover:text-destructive hover:border-destructive"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
             title="End game"
           >
             <XCircle className="h-4 w-4" />
           </button>
         )}
       </div>
-      <div className="text-xs uppercase tracking-[0.4em] text-primary">The answer is</div>
-      <motion.div
-        initial={{ rotateX: 90, opacity: 0, scale: 0.9 }}
-        animate={{ rotateX: 0, opacity: 1, scale: 1 }}
-        transition={{ duration: 0.7, ease: [0.2, 0.9, 0.3, 1] }}
-        className="mt-4"
-      >
-        {correct && <CategoryChip category={correct} selected size="lg" />}
-      </motion.div>
 
-      {frictionExplanation && (
-        <motion.p
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className="mt-4 max-w-xl rounded-2xl border bg-card p-4 text-center text-sm text-muted-foreground"
+      <div className="mt-4 text-center">
+        <div className="eyebrow text-primary">The answer is</div>
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.55, ease: [0.2, 0.9, 0.3, 1] }}
+          className="mt-4 flex flex-col items-center gap-3"
         >
-          {frictionExplanation}
-        </motion.p>
+          {correct ? (
+            <>
+              <div
+                className="grid h-16 w-16 place-items-center rounded-2xl font-display text-xl font-black text-white"
+                style={{
+                  background: `linear-gradient(135deg, ${correct.color}, color-mix(in oklab, ${correct.color} 55%, black))`,
+                  boxShadow: `0 24px 60px -20px ${correct.color}`,
+                }}
+              >
+                {correct.shortCode ?? correct.name.slice(0, 2)}
+              </div>
+              <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">
+                {correct.name}
+              </h1>
+            </>
+          ) : (
+            <h1 className="font-display text-3xl font-bold">Answer unavailable</h1>
+          )}
+          {youEarned > 0 ? (
+            <div className="inline-flex items-center gap-2 rounded-full border border-[oklch(0.75_0.18_155)]/35 bg-[oklch(0.75_0.18_155)]/10 px-3 py-1.5 text-xs font-semibold text-[oklch(0.85_0.14_155)]">
+              <Check className="h-3.5 w-3.5" /> You earned {youEarned} token{youEarned === 1 ? "" : "s"}
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted-foreground">
+              No tokens this round — the patterns are slippery.
+            </div>
+          )}
+        </motion.div>
+      </div>
+
+      {explanation && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+          className="panel mx-auto mt-7 max-w-2xl p-4 sm:p-5"
+        >
+          <div className="eyebrow">Why</div>
+          <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">{explanation}</p>
+        </motion.div>
       )}
 
-      <div className="mt-10 w-full max-w-lg space-y-2">
+      <div className="mx-auto mt-6 w-full max-w-2xl space-y-2">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <span className="eyebrow">How everyone mapped it</span>
+          <span className="text-[11px] text-muted-foreground">{Object.keys(round).length} answers</span>
+        </div>
+
         {players.map((p, i) => {
           const r = round[p.id];
           const pick = categories.find((c) => c.id === r?.pick);
-          const right = r?.pick === correctCategoryId;
+          const right = !!correctCategoryId && r?.pick === correctCategoryId;
+          const meta = ROLE_META[(r?.role ?? "solo") as Role];
+          const isYou = p.id === youId;
+          const followed = r?.decision === "follow";
           return (
             <motion.div
               key={p.id}
-              initial={{ opacity: 0, x: -20 }}
+              initial={{ opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.08 }}
-              className="flex items-center gap-3 rounded-2xl border bg-card p-3"
+              transition={{ delay: 0.15 + i * 0.07 }}
+              className={`flex items-center gap-3 rounded-2xl border p-3 ${
+                isYou ? "border-primary/40 bg-primary/[0.07]" : "border-white/8 bg-white/[0.02]"
+              }`}
             >
-              <Avatar name={p.name} hue={p.avatarHue} size={36} />
-              <div className="flex-1">
-                <div className="font-semibold">{p.name}</div>
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{r?.role}</div>
+              <Avatar name={p.name} hue={p.avatarHue} size={34} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold">{p.name}</span>
+                  {isYou && <span className="text-[10px] uppercase tracking-widest text-primary">you</span>}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  {meta && <meta.Icon className="h-2.5 w-2.5" />}
+                  <span>{meta?.label ?? "Player"}</span>
+                  {mode !== "solo" && followed && (
+                    <>
+                      <span className="text-white/20">·</span>
+                      <span>followed the Seer</span>
+                    </>
+                  )}
+                  {mode !== "solo" && !followed && r?.decision === "solo" && (
+                    <>
+                      <span className="text-white/20">·</span>
+                      <span>went solo</span>
+                    </>
+                  )}
+                </div>
               </div>
-              {pick && <CategoryChip category={pick} size="sm" showLabel={false} />}
-              <div className="w-8 grid place-items-center">
-                {right ? (
-                  <Check className="h-5 w-5" style={{ color: "var(--success)" }} />
+
+              {pick ? (
+                <CategoryChip category={pick} size="sm" showLabel={false} />
+              ) : (
+                <span className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-muted-foreground">
+                  no answer
+                </span>
+              )}
+
+              <div className="grid w-7 place-items-center">
+                {r?.pick ? (
+                  right ? (
+                    <Check className="h-4 w-4" style={{ color: "var(--success)" }} />
+                  ) : (
+                    <X className="h-4 w-4 text-destructive" />
+                  )
                 ) : (
-                  <X className="h-5 w-5 text-destructive" />
+                  <span className="text-muted-foreground">–</span>
                 )}
               </div>
-              <div className="w-16 text-right">
-                {r?.awarded ? <TokenCounter value={r.awarded} size="sm" /> : <span className="text-xs text-muted-foreground">0</span>}
+
+              <div className="w-12 text-right">
+                {r?.awarded ? (
+                  <TokenCounter value={r.awarded} size="sm" />
+                ) : (
+                  <span className="text-xs text-muted-foreground">0</span>
+                )}
               </div>
             </motion.div>
           );
         })}
       </div>
 
-      {user && hostUserId && user.id === hostUserId ? (
-        <button
-          onClick={handleContinue}
-          className="mt-10 inline-flex items-center gap-2 rounded-full bg-primary-gradient px-8 py-4 font-display font-bold uppercase tracking-widest text-primary-foreground shadow-lock"
-        >
-          Standings <ArrowRight className="h-4 w-4" />
-        </button>
-      ) : (
-        <p className="mt-10 text-sm text-muted-foreground">Next up: standings…</p>
-      )}
+      <div className="mt-9 flex justify-center">
+        {user && hostUserId && user.id === hostUserId ? (
+          <button
+            onClick={() => {
+              sfx.whoosh();
+              hostAdvanceRound();
+            }}
+            className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-7 py-3.5 font-display text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-lock"
+          >
+            Standings <ArrowRight className="h-4 w-4" />
+          </button>
+        ) : (
+          <p className="animate-heartbeat text-xs uppercase tracking-[0.25em] text-muted-foreground">
+            Standings next…
+          </p>
+        )}
+      </div>
 
       <ConfirmModal
         open={confirmLeave}
-        title="Leave game?"
-        message="You will be disconnected from this round."
-        onConfirm={() => { setConfirmLeave(false); resetGame() }}
+        title="Leave the game?"
+        message="You'll be disconnected. The others can keep playing."
+        confirmLabel="Leave"
+        onConfirm={() => {
+          setConfirmLeave(false);
+          resetGame();
+        }}
         onCancel={() => setConfirmLeave(false)}
       />
       <ConfirmModal
         open={confirmEnd}
-        title="End game now?"
-        message="The game will end immediately and final standings will be shown."
-        confirmLabel="End Game"
-        onConfirm={() => { setConfirmEnd(false); hostEndGame() }}
+        title="End the game now?"
+        message="Final standings will be shown immediately."
+        confirmLabel="End game"
+        onConfirm={() => {
+          setConfirmEnd(false);
+          hostEndGame();
+        }}
         onCancel={() => setConfirmEnd(false)}
       />
     </div>

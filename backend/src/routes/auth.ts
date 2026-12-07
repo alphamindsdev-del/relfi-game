@@ -9,8 +9,45 @@ import type { Env } from '../index'
 
 export const authRoutes = new Hono<{ Bindings: Env }>()
 
+/**
+ * Admin authorisation.
+ *
+ * The community admins (AlphaMinds Commons) sign in here with the same email
+ * they use on the Commons. `ADMIN_EMAILS` is a comma-separated allowlist of
+ * those addresses — exact emails, or a whole domain as `@alphaminds.com`.
+ * Matching accounts are promoted to `role = 'admin'`, which unlocks the admin
+ * API (deck/question editing) and the in-game admin tools.
+ */
+function isAllowlistedAdmin(email: string | null | undefined, env: Env): boolean {
+  if (!email) return false
+  const target = email.trim().toLowerCase()
+  const entries = (env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+
+  return entries.some((entry) => {
+    if (entry.startsWith('@')) return target.endsWith(entry)
+    if (entry.startsWith('*@')) return target.endsWith(entry.slice(1))
+    return target === entry
+  })
+}
+
+function resolveRole(
+  email: string | null | undefined,
+  env: Env,
+  current?: string | null
+): 'admin' | 'player' {
+  if (current === 'admin' || isAllowlistedAdmin(email, env)) return 'admin'
+  return 'player'
+}
+
 authRoutes.post('/signup', zValidator('json', signupSchema), async (c) => {
-  const { email, password, display_name } = c.req.valid('json')
+  const { email, password, display_name } = c.req.valid('json') as {
+    email: string
+    password: string
+    display_name: string
+  }
 
   const existing = await getUserByEmail(c.env.DB, email)
   if (existing) {
@@ -20,20 +57,21 @@ authRoutes.post('/signup', zValidator('json', signupSchema), async (c) => {
   const id = generateId()
   const passwordHash = await hashPassword(password, c.env)
   const createdAt = now()
+  const role = resolveRole(email, c.env)
 
   await createUser(c.env.DB, {
     id,
     display_name,
     email,
-    role: 'player',
+    role,
     external_auth_source: 'standalone',
     password_hash: passwordHash,
     created_at: createdAt,
   })
 
-  const token = await signToken({ user_id: id, role: 'player' }, c.env)
+  const token = await signToken({ user_id: id, role }, c.env)
 
-  return c.json({ token, user: { id, display_name, email, role: 'player' } }, 201)
+  return c.json({ token, user: { id, display_name, email, role } }, 201)
 })
 
 authRoutes.post('/login', zValidator('json', loginSchema), async (c) => {
@@ -49,7 +87,16 @@ authRoutes.post('/login', zValidator('json', loginSchema), async (c) => {
     return c.json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' }, 401)
   }
 
-  const token = await signToken({ user_id: user.id as string, role: (user.role as 'player' | 'admin') || 'player' }, c.env)
+  // Re-check the allowlist on every login so adding an admin email promotes an
+  // existing account without a migration or a re-signup.
+  const role = resolveRole(user.email as string | null, c.env, user.role as string | null)
+  if (role !== user.role) {
+    await c.env.DB.prepare('UPDATE users SET role = ? WHERE id = ?')
+      .bind(role, user.id as string)
+      .run()
+  }
+
+  const token = await signToken({ user_id: user.id as string, role }, c.env)
 
   return c.json({
     token,
@@ -102,7 +149,14 @@ authRoutes.get('/magic-link/verify', async (c) => {
     return c.json({ error: 'User not found', code: 'NOT_FOUND' }, 404)
   }
 
-  const jwt = await signToken({ user_id: user.id as string, role: (user.role as 'player' | 'admin') || 'player' }, c.env)
+  const role = resolveRole(email, c.env, user.role as string | null)
+  if (role !== user.role) {
+    await c.env.DB.prepare('UPDATE users SET role = ? WHERE id = ?')
+      .bind(role, user.id as string)
+      .run()
+  }
+
+  const jwt = await signToken({ user_id: user.id as string, role }, c.env)
   return c.json({ token: jwt })
 })
 
@@ -128,22 +182,36 @@ authRoutes.get('/embed-exchange', async (c) => {
   const alphaUser = await response.json() as { id: string; email?: string; display_name: string }
 
   let user = await getUserByExternalAuth(c.env.DB, 'alphaminds', alphaUser.id)
+  let role: 'admin' | 'player' = 'player'
+
   if (!user) {
     const id = generateId()
+    role = resolveRole(alphaUser.email, c.env)
     await createUser(c.env.DB, {
       id,
       display_name: alphaUser.display_name || 'AlphaMinds User',
       email: alphaUser.email || null,
       external_auth_source: 'alphaminds',
       external_auth_id: alphaUser.id,
-      role: 'player',
+      role,
       created_at: now(),
     })
     user = await getUserById(c.env.DB, id)
+  } else {
+    role = resolveRole(
+      (user.email as string | null) ?? alphaUser.email,
+      c.env,
+      user.role as string | null
+    )
+    if (role !== user.role) {
+      await c.env.DB.prepare('UPDATE users SET role = ? WHERE id = ?')
+        .bind(role, user.id as string)
+        .run()
+    }
   }
 
-  const jwt = await signToken({ user_id: user!.id as string, role: (user!.role as 'player' | 'admin') || 'player' }, c.env)
-  return c.json({ token: jwt, user: { id: user!.id, display_name: user!.display_name, role: user!.role } })
+  const jwt = await signToken({ user_id: user!.id as string, role }, c.env)
+  return c.json({ token: jwt, user: { id: user!.id, display_name: user!.display_name, role } })
 })
 
 async function hashPassword(password: string, env: Env): Promise<string> {

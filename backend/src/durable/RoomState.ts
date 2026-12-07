@@ -45,6 +45,8 @@ interface RoomStorage {
   statementText?: string
   statementImageUrl?: string
   correctCategoryId?: string
+  frictionExplanation?: string
+  currentRoundNumber?: number
   categoryOptions: { id: string; name: string; color_hex: string; icon_key?: string; short_code?: string }[]
   seerIndex: number
   timerEnd?: number
@@ -56,6 +58,7 @@ interface RoomStorage {
 type ServerEvent =
   | { type: 'room:state'; state: any }
   | { type: 'player:joined'; userId: string; displayName: string; avatarUrl?: string }
+  | { type: 'player:profile'; userId: string; displayName: string; avatarUrl?: string }
   | { type: 'player:left'; userId: string }
   | { type: 'player:connection'; userId: string; status: 'connected' | 'disconnected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
@@ -65,7 +68,7 @@ type ServerEvent =
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string; pick?: string }
   | { type: 'seer:pick_revealed'; userId: string; pick: string }
-  | { type: 'round:reveal'; correctCategoryId: string; perPlayerAnswers: any[]; frictionExplanation?: string; tokensAwarded: Record<string, number> }
+  | { type: 'round:reveal'; correctCategoryId: string; correctCategoryName?: string; perPlayerAnswers: any[]; frictionExplanation?: string; tokensAwarded: Record<string, number> }
   | { type: 'leaderboard:update'; standings: any[] }
   | { type: 'game:ended'; finalStandings: any[] }
   | { type: 'lobby:countdown'; seconds: number }
@@ -161,20 +164,15 @@ export class RoomState extends DurableObject {
     this.storage.maxRounds = Math.min(this.storage.cardIds.length, 10)
 
     for (const p of (existingPlayers.results || []) as any[]) {
+      const info = await this.fetchAndSetUserInfo(p.user_id)
       this.storage.players.push({
         userId: p.user_id,
-        displayName: `Player ${p.user_id.slice(0, 4)}`,
+        displayName: info?.displayName || `Player ${p.user_id.slice(0, 4)}`,
+        avatarUrl: info?.avatarUrl,
         connected: false,
         ready: false,
         locked: false,
         tokens: p.total_tokens || 0,
-      })
-      this.fetchAndSetUserInfo(p.user_id).then((info) => {
-        const player = this.storage.players.find((pl) => pl.userId === p.user_id)
-        if (player && info) {
-          player.displayName = info.displayName
-          player.avatarUrl = info.avatarUrl
-        }
       })
     }
 
@@ -267,6 +265,7 @@ export class RoomState extends DurableObject {
     }
 
     let seerNeedsClue = false
+    let isNewPlayer = false
 
     this.ctx.storage.transactionSync(() => {
       const existing = this.storage.players.find((p) => p.userId === userId)
@@ -289,15 +288,29 @@ export class RoomState extends DurableObject {
           tokens: 0,
         }
         this.storage.players.push(player)
-        this.fetchAndSetUserInfo(userId).then((info) => {
-          if (info) {
-            player.displayName = info.displayName
-            player.avatarUrl = info.avatarUrl
-          }
-        })
+        isNewPlayer = true
         this.broadcast({ type: 'player:joined', userId, displayName: player.displayName, avatarUrl: player.avatarUrl })
       }
     })
+
+    // Resolve the account name before the room snapshot goes out, otherwise the
+    // first paint (and everyone else's player list) shows "Player 3".
+    if (isNewPlayer) {
+      const info = await this.fetchAndSetUserInfo(userId)
+      if (info) {
+        const joined = this.storage.players.find((p) => p.userId === userId)
+        if (joined) {
+          joined.displayName = info.displayName
+          joined.avatarUrl = info.avatarUrl
+        }
+        this.broadcast({
+          type: 'player:profile',
+          userId,
+          displayName: info.displayName,
+          avatarUrl: info.avatarUrl,
+        })
+      }
+    }
 
     await this.persist()
 
@@ -409,9 +422,10 @@ export class RoomState extends DurableObject {
         this.ctx.storage.deleteAlarm()
         for (const p of this.storage.players) {
           if (!p.locked && p.connected) {
+            // Lock what they actually have. Never invent an answer: an empty
+            // pick is scored as a miss, which is what a timeout means.
             p.locked = true
-            p.pick = p.pick || this.storage.categoryOptions[0]?.id
-            p.decision = p.role === 'seer' ? undefined : 'solo'
+            p.decision = p.decision || (p.role === 'seer' ? undefined : 'solo')
           }
         }
         await this.doReveal()
@@ -451,7 +465,13 @@ export class RoomState extends DurableObject {
             player.trustedSeerId = seer.userId
           }
         }
-        this.broadcast({ type: 'player:locked', userId, pick: player.pick })
+        // Only the Seer's pick is public during the round — everyone else keeps
+        // their answer private until the reveal.
+        this.broadcast({
+          type: 'player:locked',
+          userId,
+          pick: player.role === 'seer' ? player.pick : undefined,
+        })
 
         const connected = this.storage.players.filter((p) => p.connected)
         const allLocked = connected.length === 0 || connected.every((p) => p.locked)
@@ -472,9 +492,19 @@ export class RoomState extends DurableObject {
     await this.startNextRound()
   }
 
+  /** How long a disconnected host keeps the room before it is handed over. */
+  private static HOST_GRACE_MS = 60000
+
   private transferHostIfNeeded() {
-    const hostConnected = this.storage.players.some((p) => p.userId === this.storage.hostUserId && p.connected)
-    if (hostConnected || this.storage.phase === 'game_ended') return
+    if (this.storage.phase === 'game_ended') return
+
+    const host = this.storage.players.find((p) => p.userId === this.storage.hostUserId)
+    if (host?.connected) return
+
+    // A refresh or a dropped tunnel must not cost the host the room. Only hand
+    // over once they have been gone for the full grace window.
+    if (host?.disconnectedAt && Date.now() - host.disconnectedAt < RoomState.HOST_GRACE_MS) return
+
     const replacement = this.storage.players.find((p) => p.connected)
     if (replacement) {
       this.storage.hostUserId = replacement.userId
@@ -506,6 +536,8 @@ export class RoomState extends DurableObject {
     this.storage.statementText = card.statement_text
     this.storage.statementImageUrl = card.statement_image_url || ''
     this.storage.correctCategoryId = card.correct_category_id
+    this.storage.frictionExplanation = card.friction_explanation || ''
+    this.storage.currentRoundNumber = this.storage.roundIndex + 1
 
     for (const player of this.storage.players) {
       player.locked = false
@@ -630,8 +662,9 @@ export class RoomState extends DurableObject {
     this.broadcast({
       type: 'round:reveal',
       correctCategoryId,
+      correctCategoryName: this.storage.categoryOptions.find((c) => c.id === correctCategoryId)?.name,
       perPlayerAnswers,
-      frictionExplanation: '',
+      frictionExplanation: this.storage.frictionExplanation || '',
       tokensAwarded,
     })
 
@@ -667,7 +700,7 @@ export class RoomState extends DurableObject {
       await db.prepare(
         `INSERT INTO rounds (id, room_id, statement_card_id, round_number, seer_user_id, skeptic_user_id, started_at, completed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(roundId, this.storage.roomId, this.storage.currentCardId, this.storage.roundIndex,
+      ).bind(roundId, this.storage.roomId, this.storage.currentCardId, this.storage.currentRoundNumber || this.storage.roundIndex + 1,
         seer?.userId || null, skeptic?.userId || null,
         Math.floor((this.storage.roundStartTime || Date.now()) / 1000), timestamp
       ).run()
@@ -719,8 +752,7 @@ export class RoomState extends DurableObject {
         for (const p of this.storage.players) {
           if (!p.locked && p.connected) {
             p.locked = true
-            p.pick = p.pick || this.storage.categoryOptions[0]?.id
-            p.decision = p.role === 'seer' ? undefined : 'solo'
+            p.decision = p.decision || (p.role === 'seer' ? undefined : 'solo')
           }
         }
         await this.doReveal()

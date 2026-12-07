@@ -132,6 +132,7 @@ export type Role = 'seer' | 'skeptic' | 'solo'
 export type WsServerEvent =
   | { type: 'room:state'; state: any }
   | { type: 'player:joined'; userId: string; displayName: string; avatarUrl?: string }
+  | { type: 'player:profile'; userId: string; displayName: string; avatarUrl?: string }
   | { type: 'player:left'; userId: string }
   | { type: 'player:connection'; userId: string; status: 'connected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
@@ -261,20 +262,32 @@ export function apiCardToStatementCard(api: ApiStatementCard): StatementCard {
   }
 }
 
+function safeJson<T>(value: string | undefined, fallback: T): T {
+  if (!value) return fallback
+  try {
+    return JSON.parse(value) as T
+  } catch {
+    return fallback
+  }
+}
+
 export function parseClueVariant(variant: string, payload?: string, clueType?: string, clueContent?: string): ClueVariant {
   if (clueType === 'image' || variant === 'image_clue') {
     return { kind: 'image', url: clueContent || payload || '' }
   }
   if (clueType === 'text') {
-    return { kind: 'partial', text: clueContent || (payload ? JSON.parse(payload).text || '' : '') }
+    return { kind: 'partial', text: clueContent || safeJson<{ text?: string }>(payload, {}).text || '' }
   }
   switch (variant) {
     case 'narrowed_list':
-      return { kind: 'narrowed', categoryIds: payload ? JSON.parse(payload).narrowed_ids || [] : [] }
+      return { kind: 'narrowed', categoryIds: safeJson<{ narrowed_ids?: string[] }>(payload, {}).narrowed_ids || [] }
     case 'partial_text':
-      return { kind: 'partial', text: payload ? JSON.parse(payload).text || '' : '' }
-    case 'exact_answer':
-      return { kind: 'exact', categoryId: payload ? JSON.parse(payload) : '' }
+      return { kind: 'partial', text: safeJson<{ text?: string }>(payload, {}).text || '' }
+    case 'exact_answer': {
+      const parsed = safeJson<string | { categoryId?: string }>(payload, '')
+      const categoryId = typeof parsed === 'string' ? parsed : parsed.categoryId || ''
+      return categoryId ? { kind: 'exact', categoryId } : { kind: 'none' }
+    }
     default:
       return { kind: 'none' }
   }

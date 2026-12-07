@@ -22,6 +22,7 @@ type Store = {
   cardId?: string
   round: Record<string, PlayerRound>
   soundOn: boolean
+  musicOn: boolean
   clue: { variant: string; payload?: string; clueType?: string; clueContent?: string } | null
   timerSeconds: number
   timerEnd: number
@@ -37,6 +38,8 @@ type Store = {
 
   setPhase: (p: Phase) => void
   toggleSound: () => void
+  toggleMusic: () => void
+  playAgain: () => Promise<void>
   connect: (roomId: string, ticket: string, roomCode?: string) => void
   disconnect: () => void
   tryReconnect: () => Promise<boolean>
@@ -73,7 +76,8 @@ export const useGame = create<Store>((set, get) => ({
   roundIndex: 0,
   cardId: undefined,
   round: {},
-  soundOn: false,
+  soundOn: true,
+  musicOn: true,
   clue: null,
   timerSeconds: 45,
   timerEnd: 0,
@@ -89,6 +93,16 @@ export const useGame = create<Store>((set, get) => ({
 
   setPhase: (p) => set({ phase: p }),
   toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
+  toggleMusic: () => set((s) => ({ musicOn: !s.musicOn })),
+
+  playAgain: async () => {
+    const { deckId, mode } = get()
+    if (deckId && mode) {
+      await get().createAndHost(deckId, mode)
+      return
+    }
+    get().resetGame()
+  },
 
   connect: (roomId, ticket, roomCode?) => {
     if (typeof window !== 'undefined') {
@@ -280,6 +294,14 @@ export const useGame = create<Store>((set, get) => ({
         set((s) => ({ players: s.players.filter((p) => p.id !== event.userId) }))
         break
 
+      case 'player:profile':
+        set((s) => ({
+          players: s.players.map((p) =>
+            p.id === event.userId ? { ...p, name: event.displayName } : p
+          ),
+        }))
+        break
+
       case 'player:connection':
         set((s) => ({ players: s.players.map((p) => p.id === event.userId ? { ...p, connected: event.status === 'connected' } : p) }))
         break
@@ -316,18 +338,24 @@ export const useGame = create<Store>((set, get) => ({
         })
         break
 
-      case 'player:locked':
+      case 'player:locked': {
+        // Everyone learns *that* a player locked; only the Seer's pick is public.
+        // Keeping other players' picks out of the client is what makes bluffing real.
+        const current = get().round[event.userId]
+        const revealPick =
+          event.userId === get().youId || current?.role === 'seer'
         set((s) => ({
           round: {
             ...s.round,
             [event.userId]: {
               ...s.round[event.userId],
               locked: true,
-              pick: (event as any).pick || s.round[event.userId]?.pick,
+              pick: (revealPick ? (event as any).pick : undefined) || s.round[event.userId]?.pick,
             },
           },
         }))
         break
+      }
 
       case 'seer:pick_revealed':
         set((s) => ({ seerPicks: { ...s.seerPicks, [event.userId]: event.pick } }))
@@ -342,9 +370,9 @@ export const useGame = create<Store>((set, get) => ({
         const existingPlayers = [...get().players]
         for (const a of event.perPlayerAnswers) {
           if (round[a.userId]) {
-            round[a.userId] = { ...round[a.userId], role: a.role || round[a.userId].role || 'solo', pick: a.pick, awarded: a.tokensAwarded, locked: true }
+            round[a.userId] = { ...round[a.userId], role: a.role || round[a.userId].role || 'solo', pick: a.pick, awarded: a.tokensAwarded, locked: true, decision: a.decision, trustedSeerId: a.trustedSeerId }
           } else {
-            round[a.userId] = { playerId: a.userId, role: a.role || 'solo', pick: a.pick, locked: true, awarded: a.tokensAwarded }
+            round[a.userId] = { playerId: a.userId, role: a.role || 'solo', pick: a.pick, locked: true, awarded: a.tokensAwarded, decision: a.decision, trustedSeerId: a.trustedSeerId }
           }
           if (!existingPlayers.find((p) => p.id === a.userId)) {
             existingPlayers.push({

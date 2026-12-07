@@ -2,7 +2,21 @@ import type { WsServerEvent, WsClientEvent } from './types'
 
 type EventHandler = (event: WsServerEvent) => void
 
-const WS_BASE = 'wss://relfi-games.alphamindsdev.workers.dev/api/rooms'
+/**
+ * Override with VITE_RELFI_WS_URL when running the worker locally. A relative
+ * value (e.g. "/api/rooms") is resolved against the current origin, which is
+ * how the dev server proxies websockets to wrangler.
+ */
+function resolveWsBase(): string {
+  const configured = (import.meta as any).env?.VITE_RELFI_WS_URL as string | undefined
+  const raw = configured || 'wss://relfi-games.alphamindsdev.workers.dev/api/rooms'
+  if (!raw.startsWith('/')) return raw.replace(/\/$/, '')
+  if (typeof window === 'undefined') return raw
+  const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${scheme}//${window.location.host}${raw}`.replace(/\/$/, '')
+}
+
+export const WS_BASE = resolveWsBase()
 
 export class RelFiSocket {
   private ws: WebSocket | null = null

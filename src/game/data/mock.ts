@@ -39,7 +39,7 @@ export type Player = {
 };
 
 export const MOCK_CATEGORIES: Category[] = [
-  { id: "fact", name: "Cold Fact", color: "#8B5CF6", icon: "ScrollText", definition: "Verifiable, no spin." },
+  { id: "fact", name: "Cold Fact", color: "#4ECDC4", icon: "ScrollText", definition: "Verifiable, no spin." },
   { id: "opinion", name: "Hot Take", color: "#F59E0B", icon: "Flame", definition: "A personal view stated as truth." },
   { id: "rumor", name: "Rumor", color: "#EC4899", icon: "MessagesSquare", definition: "Unverified, widely repeated." },
   { id: "myth", name: "Myth", color: "#22D3EE", icon: "Sparkles", definition: "Believed but demonstrably false." },
