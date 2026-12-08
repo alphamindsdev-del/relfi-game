@@ -5,13 +5,17 @@ import { TokenCounter } from "./TokenCounter";
 import type { Player } from "../lib/types";
 
 export function Podium({ players }: { players: Player[] }) {
-  const top = [...players].sort((a, b) => b.tokens - a.tokens).slice(0, 3);
-  const order = [top[1], top[0], top[2]].filter(Boolean);
-  const heights = [140, 200, 100];
+  const sorted = [...players].sort((a, b) => b.tokens - a.tokens);
+  const top = sorted.slice(0, 3);
+  // Visual order: runner-up, winner, third place. Rank comes from the real
+  // standings so a lone player stands on the winner's step, not second.
+  const order = [top[1], top[0], top[2]]
+    .filter(Boolean)
+    .map((p) => ({ player: p, rank: sorted.findIndex((s) => s.id === p.id) + 1 }));
+  const heightFor = (rank: number) => (rank === 1 ? 200 : rank === 2 ? 140 : 100);
   return (
     <div className="flex items-end justify-center gap-4">
-      {order.map((p, i) => {
-        const rank = i === 0 ? 2 : i === 1 ? 1 : 3;
+      {order.map(({ player: p, rank }, i) => {
         return (
           <motion.div
             key={p.id}
@@ -35,7 +39,7 @@ export function Podium({ players }: { players: Player[] }) {
             <div
               className="w-full rounded-t-2xl border border-b-0"
               style={{
-                height: heights[i],
+                height: heightFor(rank),
                 background:
                   rank === 1
                     ? "linear-gradient(180deg, var(--primary), color-mix(in oklab, var(--primary) 60%, black))"

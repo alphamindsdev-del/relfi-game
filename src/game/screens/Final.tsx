@@ -21,7 +21,7 @@ function Confetti() {
     []
   );
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
       {pieces.map((p) => (
         <motion.span
           key={p.id}
@@ -40,6 +40,7 @@ export function Final() {
   const players = useGame((s) => s.players);
   const youId = useGame((s) => s.youId);
   const roundIndex = useGame((s) => s.roundIndex);
+  const maxRounds = useGame((s) => s.maxRounds);
   const resetGame = useGame((s) => s.resetGame);
   const playAgain = useGame((s) => s.playAgain);
   const hostUserId = useGame((s) => s.hostUserId);
@@ -75,8 +76,8 @@ export function Final() {
 
       <div className="relative z-10 text-center">
         <div className="eyebrow text-primary">Game over</div>
-        <h1 className="mt-2 font-display text-5xl font-black tracking-tight sm:text-6xl">
-          <span className="text-shimmer">The final call</span>
+        <h1 className="mt-2 font-display text-5xl font-black tracking-tight text-foreground sm:text-6xl">
+          The final call
         </h1>
         {winner && (
           <motion.div
@@ -100,7 +101,7 @@ export function Final() {
 
       <div className="relative z-10 mt-10 grid gap-3 sm:grid-cols-3">
         {[
-          { label: "Rounds played", value: roundIndex + 1 },
+          { label: "Rounds played", value: Math.min(roundIndex + 1, maxRounds || Infinity) },
           { label: "Your tokens", value: you?.tokens ?? 0 },
           { label: "Your finish", value: yourRank > 0 ? `#${yourRank}` : "—" },
         ].map((s) => (

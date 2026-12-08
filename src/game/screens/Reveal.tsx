@@ -63,7 +63,7 @@ export function Reveal() {
       <div className="flex items-center justify-between">
         <button
           onClick={() => setConfirmLeave(true)}
-          className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:text-foreground"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-white/[0.04] text-foreground/70 transition-colors hover:border-white/35 hover:text-foreground"
           title="Leave game"
         >
           <LogOut className="h-4 w-4" />
@@ -71,7 +71,7 @@ export function Reveal() {
         {user && hostUserId && user.id === hostUserId && (
           <button
             onClick={() => setConfirmEnd(true)}
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-white/[0.04] text-foreground/70 transition-colors hover:border-destructive/40 hover:text-destructive"
             title="End game"
           >
             <XCircle className="h-4 w-4" />
@@ -132,7 +132,9 @@ export function Reveal() {
       <div className="mx-auto mt-6 w-full max-w-2xl space-y-2">
         <div className="mb-2 flex items-center justify-between px-1">
           <span className="eyebrow">How everyone mapped it</span>
-          <span className="text-[11px] text-muted-foreground">{Object.keys(round).length} answers</span>
+          <span className="text-[11px] text-muted-foreground">
+            {Object.keys(round).length} {Object.keys(round).length === 1 ? "answer" : "answers"}
+          </span>
         </div>
 
         {players.map((p, i) => {
@@ -177,7 +179,7 @@ export function Reveal() {
               </div>
 
               {pick ? (
-                <CategoryChip category={pick} size="sm" showLabel={false} />
+                <CategoryChip category={pick} size="sm" />
               ) : (
                 <span className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-muted-foreground">
                   no answer

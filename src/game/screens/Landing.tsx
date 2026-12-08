@@ -205,9 +205,9 @@ export function Landing() {
 
   return (
     <div className="relative min-h-screen px-5 pb-16 pt-24 md:px-8 md:pt-28">
-      <div className="mx-auto grid w-full max-w-6xl items-start gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
         {/* ── Hero ─────────────────────────────────────────────── */}
-        <div className="pt-2">
+        <div className="min-w-0 pt-2">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -224,7 +224,7 @@ export function Landing() {
             <h1 className="mt-6 font-display text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-6xl lg:text-7xl">
               Read the room.
               <br />
-              <span className="text-shimmer">Map the fiction.</span>
+              <span className="text-primary">Map the fiction.</span>
             </h1>
 
             <p className="mt-6 max-w-lg text-base leading-relaxed text-muted-foreground">
@@ -276,7 +276,7 @@ export function Landing() {
           initial={{ opacity: 0, y: 26 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.12, duration: 0.7 }}
-          className="panel w-full p-5 sm:p-7"
+          className="panel w-full min-w-0 p-5 sm:p-7"
         >
           {panel === "idle" && (
             <div className="flex flex-col gap-3">

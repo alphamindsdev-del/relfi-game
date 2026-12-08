@@ -137,7 +137,12 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
       <Background tint={PHASE_TINT[phase] ?? "verdant"} />
 
       <header className="fixed inset-x-0 top-0 z-40">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6">
+        {/* soft scrim so scrolling content never collides with the logo */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-background/90 via-background/50 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6">
           <Link
             to="/"
             className="group inline-flex items-center gap-2.5"

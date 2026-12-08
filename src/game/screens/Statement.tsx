@@ -439,9 +439,16 @@ export function Statement() {
           >
             <div className="w-full max-w-md text-center">
               <RoleRevealCard role={role} />
-              <div className="mt-5 text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
-                Tap to continue
-              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sfx.click();
+                  setShowRole(false);
+                }}
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary-gradient px-6 py-2.5 font-display text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-lock"
+              >
+                Continue <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           </motion.div>
         )}
