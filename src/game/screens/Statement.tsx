@@ -10,7 +10,6 @@ import {
   LogOut,
   Send,
   Shield,
-  Sparkles,
   User,
   XCircle,
 } from "lucide-react";
@@ -48,7 +47,6 @@ export function Statement() {
 
   const setPick = useGame((s) => s.setPick);
   const lockIn = useGame((s) => s.lockIn);
-  const hostForceReveal = useGame((s) => s.hostForceReveal);
   const hostEndGame = useGame((s) => s.hostEndGame);
   const resetGame = useGame((s) => s.resetGame);
 
@@ -428,15 +426,15 @@ export function Statement() {
             </div>
           )}
 
-          {isHost && !locked && (
+          {isHost && !isSeer && (
             <button
               onClick={() => {
-                sfx.whoosh();
-                hostForceReveal();
+                if (soundOn) sfx.secret();
+                setSecretOpen(true);
               }}
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-primary transition-colors hover:bg-primary/20"
+              className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-primary/90 transition-colors hover:bg-primary/15"
             >
-              <Sparkles className="h-3.5 w-3.5" /> Reveal now
+              <Eye className="h-3.5 w-3.5" /> Show the clue
             </button>
           )}
         </motion.section>
