@@ -33,13 +33,13 @@ const MODES = [
     blurb: "One sees the clue. One decides whether to believe them.",
     players: "2 players",
     Icon: Shield,
-    accent: "#4ECDC4",
+    accent: "#A2C22E",
   },
   {
     id: "multiplayer_seer" as const,
     title: "Party of Seers",
     blurb: "A rotating Seer against a table of skeptics. Follow, or trust yourself.",
-    players: "3–6 players",
+    players: "3 to 6 players",
     Icon: Users,
     accent: "#22D3EE",
   },
@@ -204,7 +204,7 @@ export function Landing() {
   const selectedDeck = decks.find((d) => d.id === selectedDeckId);
 
   return (
-    <div className="relative min-h-screen px-5 pb-16 pt-24 md:px-8 md:pt-28">
+    <div className="relative min-h-[100dvh] px-5 pb-12 pt-[4.5rem] md:px-8">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
         {/* ── Hero ─────────────────────────────────────────────── */}
         <div className="min-w-0 pt-2">
@@ -229,7 +229,7 @@ export function Landing() {
 
             <p className="mt-6 max-w-lg text-base leading-relaxed text-muted-foreground">
               Every statement hides a reasoning pattern. Host a room, deal the cards, and find out
-              who can spot the fiction — and who can sell it.
+              who can spot the fiction, and who can sell it.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-2">
@@ -251,15 +251,15 @@ export function Landing() {
               <span className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.03] transition-colors group-hover:border-primary/40">
                 <Play className="h-3 w-3" fill="currentColor" />
               </span>
-              Watch the 90-second how-to-play
+              Watch the 90 second how to play clip
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </motion.div>
 
           <div className="mt-12 hidden items-center gap-6 lg:flex">
             {[
-              { k: "F1–F5", v: "Authority · Rigidity · Oversimplification · Power · Evidence" },
-              { k: "2–6", v: "Players per room" },
+              { k: "F1 to F5", v: "Authority · Rigidity · Oversimplification · Power · Evidence" },
+              { k: "2 to 6", v: "Players per room" },
             ].map((s) => (
               <div key={s.k} className="border-l border-white/10 pl-4">
                 <div className="font-display text-lg font-bold">{s.k}</div>
@@ -619,7 +619,7 @@ export function Landing() {
                 setAuthError("");
                 try {
                   await api.requestMagicLink(email);
-                  setAuthError("Magic link sent — check your email.");
+                  setAuthError("Magic link sent. Check your email.");
                 } catch (err: any) {
                   setAuthError(err.message);
                 }
@@ -763,7 +763,7 @@ export function Landing() {
       <footer className="mx-auto mt-14 flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-5 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-2">
           <Eye className="h-3.5 w-3.5 text-primary" />
-          <span>Rel-Fi · AROPE fiction detection</span>
+          <span>REL·FI · AROPE fiction detection</span>
         </div>
         <div className="flex items-center gap-4">
           {user?.role === "admin" ? (

@@ -112,9 +112,9 @@ export function Statement() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-24 md:px-8 md:pt-28">
+    <div className="mx-auto flex min-h-[100dvh] md:h-[100dvh] w-full max-w-6xl flex-col px-4 pb-3 pt-[4rem] md:px-6">
       {/* round bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setConfirmLeave(true)}
@@ -140,11 +140,11 @@ export function Statement() {
               <XCircle className="h-4 w-4" />
             </button>
           )}
-          <CountdownRing seconds={timerSeconds} endsAt={timerEnd || undefined} size={64} />
+          <CountdownRing seconds={timerSeconds} endsAt={timerEnd || undefined} size={56} />
         </div>
       </div>
 
-      <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/8">
+      <div className="mt-2 h-1 w-full shrink-0 overflow-hidden rounded-full bg-white/8">
         <motion.div
           className="h-full rounded-full bg-primary-gradient"
           initial={{ width: "100%" }}
@@ -153,13 +153,13 @@ export function Statement() {
         />
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[1.12fr_0.88fr]">
+      <div className="mt-3 grid min-h-0 flex-1 items-stretch gap-3 md:grid-cols-[1.1fr_0.9fr]">
         {/* ── Statement ─────────────────────────────────────── */}
         <motion.section
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="panel relative overflow-hidden p-6 sm:p-8"
+          className="panel relative flex min-h-0 flex-col justify-between gap-3 overflow-y-auto overflow-x-hidden p-4 sm:p-5"
         >
           <div
             className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-30 blur-3xl"
@@ -176,31 +176,31 @@ export function Statement() {
           </div>
 
           {statementImageUrl ? (
-            <div className="mt-5 flex justify-center">
+            <div className="mt-3 flex min-h-0 flex-1 justify-center">
               <img
                 src={statementImageUrl}
                 alt="Statement"
-                className="max-h-[52vh] w-auto max-w-full rounded-2xl object-contain shadow-elevated"
+                className="max-h-[42vh] w-auto max-w-full rounded-2xl object-contain shadow-elevated"
               />
             </div>
           ) : (
-            <blockquote className="mt-5 font-display text-2xl leading-[1.25] tracking-[-0.01em] sm:text-3xl">
+            <blockquote className="mt-3 font-display text-xl leading-[1.25] tracking-[-0.01em] sm:text-2xl">
               <span className="text-primary/50">“</span>
               {statementText || "Analyze the statement and choose the pattern."}
               <span className="text-primary/50">”</span>
             </blockquote>
           )}
 
-          <div className="mt-6 flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.02] p-3">
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.02] p-2.5">
             <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-[11px] leading-snug text-muted-foreground">
               Map the <span className="text-foreground">dominant</span> reasoning pattern, not whether
               you agree with the statement. Power, hierarchy and rigidity are checked before evidence.
             </p>
           </div>
 
           {/* table of who has locked in */}
-          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/8 pt-4">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/8 pt-3">
             {players.map((p) => {
               const r = round[p.id];
               const isYou = p.id === youId;
@@ -229,8 +229,37 @@ export function Statement() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.08 }}
-          className="panel flex flex-col gap-4 p-5 sm:p-6 lg:sticky lg:top-24"
+          className="panel flex min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden p-4 sm:p-5"
         >
+          <button
+            onClick={() => {
+              if (!isSeer) return;
+              if (soundOn) sfx.secret();
+              setSecretOpen(true);
+            }}
+            disabled={!isSeer}
+            title={
+              isSeer
+                ? "Open your private clue"
+                : isSolo
+                  ? "There is no clue in a solo round"
+                  : "Only the Seer sees the clue"
+            }
+            className={`flex shrink-0 items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+              isSeer
+                ? "border-primary/35 bg-primary/10 text-primary hover:bg-primary/15"
+                : "cursor-not-allowed border-white/8 bg-white/[0.02] text-muted-foreground/60"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              {isSeer ? <Eye className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              Review now
+            </span>
+            <span className="text-[9px] uppercase tracking-[0.18em]">
+              {isSeer ? "Your clue" : isSolo ? "Solo round" : "Seer only"}
+            </span>
+          </button>
+
           {isSeer && (
             <div className="flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/[0.08] p-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/20 text-primary">
@@ -239,8 +268,8 @@ export function Statement() {
               <div className="min-w-0">
                 <div className="text-sm font-semibold">You are the Seer</div>
                 <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                  You hold the clue. Pick confidently, then defend it — the others decide whether to
-                  follow you.
+                  You hold the clue. Pick with confidence, then defend it. The others decide whether
+                  to follow you.
                 </p>
               </div>
             </div>
@@ -277,19 +306,6 @@ export function Statement() {
           {/* Seer: clue + own pick */}
           {isSeer && (
             <>
-              <button
-                onClick={() => {
-                  sfx.secret();
-                  setSecretOpen(true);
-                }}
-                className="flex items-center justify-between rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Lock className="h-4 w-4" /> Open the Secret Room
-                </span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-
               <div>
                 <div className="eyebrow mb-2">{locked ? "Your mapping" : "Your mapping"}</div>
                 <CategoryGrid
@@ -302,7 +318,7 @@ export function Statement() {
 
               <div className="mt-auto pt-1">
                 {locked ? (
-                  <LockedNote label="Mapping locked — now sell it" />
+                  <LockedNote label="Mapping locked. Now sell it" />
                 ) : (
                   <LockInButton disabled={!you?.pick} locked={false} onLock={handleLock} />
                 )}
@@ -374,8 +390,8 @@ export function Statement() {
                     <LockedNote
                       label={
                         you?.decision === "follow"
-                          ? "Locked — following the Seer"
-                          : "Locked — your own call"
+                          ? "Locked. Following the Seer"
+                          : "Locked. Your own call"
                       }
                     />
                   )}
@@ -489,7 +505,7 @@ export function Statement() {
 
 function RolePill({ role }: { role: Role }) {
   const meta = {
-    seer: { label: "Seer", Icon: Eye, color: "#4ECDC4" },
+    seer: { label: "Seer", Icon: Eye, color: "#A2C22E" },
     skeptic: { label: "Skeptic", Icon: Shield, color: "#F59E0B" },
     solo: { label: "Solo", Icon: User, color: "#22D3EE" },
   }[role];
@@ -516,7 +532,7 @@ function CategoryGrid({
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+    <div className="grid gap-1.5 sm:grid-cols-2 md:grid-cols-1">
       {categories.map((c) => {
         const selected = selectedId === c.id;
         return (
@@ -526,7 +542,7 @@ function CategoryGrid({
             disabled={disabled}
             onClick={() => onPick(c.id)}
             title={c.definition}
-            className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${
+            className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all ${
               selected ? "text-white" : "border-white/8 bg-white/[0.02] hover:border-white/16"
             } ${disabled && !selected ? "opacity-50" : ""}`}
             style={
@@ -539,8 +555,7 @@ function CategoryGrid({
                 : undefined
             }
           >
-            <span
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[10px] font-bold"
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[10px] font-bold"
               style={{
                 background: selected ? "rgba(255,255,255,0.18)" : `${c.color}1f`,
                 color: selected ? "#fff" : c.color,

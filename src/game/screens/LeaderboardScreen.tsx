@@ -31,11 +31,11 @@ export function LeaderboardScreen() {
   const leader = [...players].sort((a, b) => b.tokens - a.tokens)[0];
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-24 md:px-8 md:pt-28">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto flex min-h-[100dvh] md:h-[100dvh] w-full max-w-3xl flex-col px-4 pb-3 pt-[4rem] md:px-6">
+      <div className="flex shrink-0 items-center justify-between">
         <button
           onClick={() => setConfirmLeave(true)}
-          className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:text-foreground"
           title="Leave game"
         >
           <LogOut className="h-4 w-4" />
@@ -43,7 +43,7 @@ export function LeaderboardScreen() {
         {isHost && (
           <button
             onClick={() => setConfirmEnd(true)}
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
             title="End game"
           >
             <XCircle className="h-4 w-4" />
@@ -51,35 +51,36 @@ export function LeaderboardScreen() {
         )}
       </div>
 
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
+      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="w-full shrink-0 text-center">
         <div className="eyebrow text-primary">
           After round {roundNumber}
           {maxRounds > 0 ? ` of ${maxRounds}` : ""}
         </div>
-        <h1 className="mt-2 font-display text-4xl font-black tracking-tight sm:text-5xl">Standings</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-1 font-display text-3xl font-black tracking-tight sm:text-4xl">Standings</h1>
+        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
           {mode === "solo"
             ? youAnswer?.isCorrect
               ? "You mapped it correctly."
-              : "Not this one — the next pattern is coming."
+              : "Not this one. The next pattern is coming."
             : leader && leader.tokens > 0
               ? `${leader.name} leads with ${leader.tokens} token${leader.tokens === 1 ? "" : "s"}.`
               : "Nobody scored that round. The room is still open."}
         </p>
       </motion.div>
 
-      <div className="mt-8">
-        <Leaderboard players={players} youId={youId} />
+      <div className="min-h-0 w-full max-w-xl overflow-y-auto pr-1">
+        <Leaderboard players={players} youId={youId} compact />
       </div>
 
-      <div className="mt-10 flex flex-col items-center gap-3">
+      <div className="flex shrink-0 flex-col items-center gap-1.5 pt-1">
         {isHost ? (
           <button
             onClick={() => {
               sfx.whoosh();
               hostAdvanceRound();
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-7 py-3.5 font-display text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-lock"
+            className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-6 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-primary-foreground shadow-lock"
           >
             {isLastRound ? (
               <>
@@ -92,13 +93,14 @@ export function LeaderboardScreen() {
             )}
           </button>
         ) : (
-          <p className="animate-heartbeat text-xs uppercase tracking-[0.25em] text-muted-foreground">
+          <p className="animate-heartbeat text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
             {isLastRound ? "Final standings next…" : "Next round starting…"}
           </p>
         )}
         {isHost && !isLastRound && (
-          <p className="text-[11px] text-muted-foreground">The next round starts automatically in a few seconds.</p>
+          <p className="text-[10px] text-muted-foreground">The next round starts automatically in a few seconds.</p>
         )}
+      </div>
       </div>
 
       <ConfirmModal

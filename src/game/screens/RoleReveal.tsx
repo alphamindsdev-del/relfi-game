@@ -14,12 +14,12 @@ export function RoleReveal() {
   }, [soundOn]);
 
   return (
-    <div className="grid min-h-screen place-items-center px-6 pt-20">
+    <div className="grid min-h-[100dvh] md:h-[100dvh] place-items-center overflow-hidden px-4 pt-[4rem]">
       <div className="w-full max-w-md text-center">
         {youRole ? (
           <RoleRevealCard role={youRole} />
         ) : (
-          <div className="panel flex flex-col items-center gap-3 p-10">
+          <div className="panel flex flex-col items-center gap-3 p-8">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
             <div className="text-sm text-muted-foreground">Dealing roles…</div>
           </div>

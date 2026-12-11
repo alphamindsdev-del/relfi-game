@@ -24,7 +24,7 @@ import { sfx } from "../audio/sound";
 const MODE_META: Record<string, { label: string; min: number; blurb: string }> = {
   solo: { label: "Solo", min: 1, blurb: "You alone against the pattern" },
   seer_skeptic: { label: "Seer & Skeptic", min: 2, blurb: "Two players, one clue, one doubter" },
-  multiplayer_seer: { label: "Party of Seers", min: 3, blurb: "3–6 players, one Seer per round" },
+  multiplayer_seer: { label: "Party of Seers", min: 3, blurb: "3 to 6 players, one Seer per round" },
 };
 
 const TIMERS = [20, 30, 45, 60, 90];
@@ -69,17 +69,17 @@ export function Lobby() {
         : "Start the game";
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 pb-32 pt-24 md:px-8 md:pt-28">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto flex min-h-[100dvh] md:h-[100dvh] w-full max-w-6xl flex-col px-4 pb-2 pt-[4rem] md:px-6">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <div className="eyebrow flex items-center gap-2">
             <span className={`inline-flex h-1.5 w-1.5 rounded-full ${connected ? "bg-[oklch(0.75_0.18_155)]" : "bg-[var(--warning)]"}`} />
             Waiting room
           </div>
-          <h1 className="mt-2 font-display text-4xl font-black tracking-tight md:text-5xl">
+          <h1 className="mt-1 font-display text-3xl font-black tracking-tight md:text-4xl">
             Get everyone in
           </h1>
-          <p className="mt-2 max-w-md text-sm text-muted-foreground">
+          <p className="mt-1 max-w-md text-xs text-muted-foreground sm:text-sm">
             {meta.blurb}. Players join with the code or by scanning the QR.
           </p>
         </div>
@@ -98,14 +98,14 @@ export function Lobby() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <div className="mt-3 grid shrink-0 gap-3 lg:grid-cols-[1.3fr_1fr]">
         <RoomCodeDisplay code={roomCode} />
 
-        <div className="panel flex flex-col justify-between gap-4 p-5">
+        <div className="panel flex flex-col justify-between gap-3 p-3.5 sm:p-4">
           <div>
             <div className="eyebrow">This game</div>
-            <div className="mt-2 font-display text-2xl font-bold">{meta.label}</div>
-            <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div className="mt-1 font-display text-xl font-bold">{meta.label}</div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[13px]">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Timer className="h-4 w-4 text-primary" />
                 <span>{timerSeconds}s / round</span>
@@ -126,7 +126,7 @@ export function Lobby() {
           </div>
 
           {isHost ? (
-            <div className="space-y-3 border-t border-white/8 pt-4">
+            <div className="space-y-2 border-t border-white/8 pt-3">
               <div>
                 <div className="eyebrow mb-1.5">Round timer</div>
                 <div className="flex flex-wrap gap-1.5">
@@ -191,8 +191,8 @@ export function Lobby() {
         </div>
       )}
 
-      <div className="mt-8">
-        <div className="mb-3 flex items-center gap-2">
+      <div className="mt-3 flex min-h-0 flex-1 flex-col">
+        <div className="mb-2 flex shrink-0 items-center gap-2">
           <Users className="h-4 w-4 text-primary" />
           <span className="eyebrow">Seats</span>
           <span className="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
@@ -200,7 +200,7 @@ export function Lobby() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
           {players.map((p, i) => {
             const isYou = !!user && p.id === user.id;
             const isHostPlayer = p.id === hostUserId;
@@ -211,12 +211,12 @@ export function Lobby() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.04 }}
-                className={`panel relative overflow-hidden p-3.5 ${
+                className={`panel relative overflow-hidden p-2.5 ${
                   isYou ? "ring-1 ring-primary/40" : ""
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Avatar name={p.name} hue={p.avatarHue} size={40} connected={p.connected} />
+                <div className="flex items-center gap-2.5">
+                  <Avatar name={p.name} hue={p.avatarHue} size={32} connected={p.connected} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-semibold">{p.name}</span>
@@ -246,7 +246,7 @@ export function Lobby() {
           {Array.from({ length: Math.max(0, meta.min - players.length) }).map((_, i) => (
             <div
               key={`empty-${i}`}
-              className="grid place-items-center rounded-2xl border border-dashed border-white/10 p-3.5 text-[11px] text-muted-foreground/60"
+              className="grid place-items-center rounded-2xl border border-dashed border-white/10 p-2.5 text-[11px] text-muted-foreground/60"
             >
               Waiting for a player
             </div>
@@ -256,14 +256,14 @@ export function Lobby() {
 
       <BroadcastLink roomCode={roomCode} />
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/8 bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-5 py-3.5 md:px-8">
+      <div className="mt-3 shrink-0 border-t border-white/8 bg-background/40 pt-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => {
               sfx.select();
               playerReady();
             }}
-            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-5 py-3.5 font-display text-sm font-bold transition-colors ${
+            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 font-display text-sm font-bold transition-colors ${
               youReady
                 ? "border-primary/60 bg-primary/15 text-primary"
                 : "border-white/12 hover:bg-white/[0.04]"
@@ -280,7 +280,7 @@ export function Lobby() {
             }}
             disabled={!canStart}
             title={isHost ? startHint : "Only the host can start"}
-            className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary-gradient px-5 py-3.5 font-display text-base font-bold text-primary-foreground shadow-lock transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:scale-100"
+            className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary-gradient px-4 py-3 font-display text-base font-bold text-primary-foreground shadow-lock transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:scale-100"
           >
             <Play className="h-4 w-4" fill="currentColor" />
             {isHost ? startHint : "Waiting for the host"}
@@ -308,7 +308,7 @@ function BroadcastLink({ roomCode }: { roomCode: string }) {
   const broadcastUrl = `${origin}/broadcast/${roomCode}`;
 
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-primary/20 bg-primary/[0.06] px-4 py-3">
+    <div className="mt-2 flex flex-wrap items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/[0.06] px-3 py-2">
       <Eye className="h-4 w-4 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
         <div className="text-xs font-semibold">Broadcast view</div>

@@ -37,7 +37,7 @@ type BroadcastState = {
 export const Route = createFileRoute("/broadcast/$code")({
   head: () => ({
     meta: [
-      { title: "Rel-Fi: Broadcast View" },
+      { title: "REL·FI: Broadcast View" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -195,7 +195,7 @@ function BroadcastPage() {
         <header className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
             <Eye className="h-5 w-5 text-primary" />
-            <span className="font-display text-lg font-bold">Rel-Fi Broadcast</span>
+            <span className="font-display text-lg font-bold">REL·FI Broadcast</span>
             <span className="rounded-full bg-primary/20 px-3 py-0.5 text-xs font-semibold text-primary">
               {code}
             </span>
@@ -308,7 +308,7 @@ function RevealContent({ revealData, players }: { revealData: any; players: Play
   const correctCat = {
     id: revealData.correctCategoryId,
     name: revealData.correctCategoryName || 'Correct',
-    color: '#4ECDC4',
+    color: '#A2C22E',
     icon: 'Circle',
     definition: '',
   }

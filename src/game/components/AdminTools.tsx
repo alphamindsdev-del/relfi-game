@@ -77,7 +77,7 @@ function AdminPanel({
       api.getCategories().then((c) => { if (!cancelled) setCategories(c) }),
       deckId ? api.getDeck(deckId).then((d) => { if (!cancelled) setCards(d.cards || []) }) : Promise.resolve(),
     ])
-      .catch(() => { if (!cancelled) setStatus("Could not load deck — check your connection.") })
+      .catch(() => { if (!cancelled) setStatus("Could not load deck. Check your connection.") })
       .finally(() => { if (!cancelled) setLoading(false) });
     return () => { cancelled = true };
   }, [open, deckId]);
@@ -134,7 +134,7 @@ function AdminPanel({
       setEditing(null);
       setCreating(false);
     } catch (e: any) {
-      setStatus(typeof e?.message === "string" && e.message ? e.message : "Save failed — check the fields and try again.");
+      setStatus(typeof e?.message === "string" && e.message ? e.message : "Save failed. Check the fields and try again.");
       sfx.wrong();
     } finally {
       setSavingId(null);
@@ -248,8 +248,8 @@ function AdminPanel({
                                   <span
                                     className="rounded-full px-2 py-0.5"
                                     style={{
-                                      background: `${answer?.color_hex ?? "#4ECDC4"}22`,
-                                      color: answer?.color_hex ?? "#4ECDC4",
+                                      background: `${answer?.color_hex ?? "#A2C22E"}22`,
+                                      color: answer?.color_hex ?? "#A2C22E",
                                     }}
                                   >
                                     {answer ? `${answer.short_code ? answer.short_code + " · " : ""}${answer.name}` : "Unassigned"}
@@ -420,7 +420,7 @@ function QuestionForm({
       )}
       {draft.clue_type === "image" && (
         <p className="mt-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-2.5 text-[11px] text-amber-300">
-          Image clues are uploaded from the full admin panel — this quick editor only edits text clues.
+          Image clues are uploaded from the full admin panel. This quick editor only edits text clues.
         </p>
       )}
 

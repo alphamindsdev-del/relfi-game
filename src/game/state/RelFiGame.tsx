@@ -131,7 +131,10 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
     <div
       className={cn(
         "relfi-root relative isolate overflow-x-hidden",
-        containerMode === "fullscreen" ? "min-h-screen" : "min-h-[720px] rounded-3xl"
+        phase === "landing"
+          ? "min-h-[100dvh]"
+          : "min-h-[100dvh] md:h-[100dvh] md:overflow-hidden",
+        containerMode === "fullscreen" ? "" : "min-h-[720px] rounded-3xl"
       )}
     >
       <Background tint={PHASE_TINT[phase] ?? "verdant"} />
@@ -139,10 +142,10 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
       <header className="fixed inset-x-0 top-0 z-40">
         {/* soft scrim so scrolling content never collides with the logo */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-background/90 via-background/50 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-background/90 via-background/50 to-transparent"
           aria-hidden="true"
         />
-        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="relative mx-auto flex h-[3.75rem] max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <Link
             to="/"
             className="group inline-flex items-center gap-2.5"
@@ -151,8 +154,8 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
               sfx.click();
             }}
           >
-            <span className="relative grid h-9 w-9 place-items-center rounded-xl border border-primary/40 bg-primary/15">
-              <Sparkles className="h-4 w-4 text-primary" />
+            <span className="relative grid h-8 w-8 place-items-center rounded-xl border border-primary/40 bg-primary/15">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span className="absolute inset-0 rounded-xl bg-primary/20 blur-md opacity-60 group-hover:opacity-100 transition-opacity" />
             </span>
             <span className="font-display text-sm font-bold uppercase tracking-[0.32em] text-foreground/90">
@@ -175,7 +178,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
             <Link
               to="/tutorial"
               title="How to play"
-              className="glass-panel hidden h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+              className="glass-panel hidden h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
             >
               <BookOpen className="h-4 w-4" /> How to play
             </Link>
@@ -186,7 +189,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
                 <Avatar
                   name={user.display_name}
                   hue={user.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 360}
-                  size={36}
+                  size={32}
                   avatarUrl={user.avatar_url}
                 />
               </div>

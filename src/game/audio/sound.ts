@@ -122,6 +122,48 @@ function noise(
   src.stop(t + dur)
 }
 
+/** Crowd roar with scattered claps, for the winner's moment. */
+function crowd(e: AudioEngine, at = 0, dur = 2.8, gain = 0.1) {
+  const ctx = e.ctx
+  const t = ctx.currentTime + at
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
+  const buffer = ctx.createBuffer(2, len, ctx.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch)
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
+  }
+  const src = ctx.createBufferSource()
+  src.buffer = buffer
+
+  const band = ctx.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 900
+  band.Q.value = 0.55
+
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(gain, t + 0.45)
+  g.gain.linearRampToValueAtTime(gain * 0.75, t + dur * 0.65)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+
+  src.connect(band).connect(g).connect(e.sfxBus)
+  sendReverb(e, g, 0.35)
+  src.start(t)
+  src.stop(t + dur)
+
+  // Individual claps so the roar reads as a crowd, not just noise.
+  for (let i = 0; i < 20; i++) {
+    noise(e, {
+      at: at + 0.08 + Math.random() * (dur - 0.4),
+      dur: 0.04 + Math.random() * 0.04,
+      gain: 0.012 + Math.random() * 0.02,
+      type: 'bandpass',
+      from: 1800 + Math.random() * 2200,
+      q: 2.2,
+    })
+  }
+}
+
 /** Bell-like partial stack for rewards and reveals. */
 function bell(e: AudioEngine, midi: number, at: number, gain = 0.09, dur = 1.1) {
   const base = midiToFreq(midi)
@@ -260,7 +302,96 @@ export const sfx = {
     tone(e, { freq: 55, dur: 0.7, type: 'sine', gain: 0.14 })
   },
 
-  /** Final-score fanfare: short, warm, not cheesy. */
+  /**
+   * Tension cue for the closing seconds. `level` runs 0 to 1, so the cue gets
+   * louder and higher as the clock runs out.
+   */
+  pressure(level = 0.5) {
+    const e = engine()
+    if (!e) return
+    const l = Math.max(0, Math.min(1, level))
+    const base = 190 + l * 150
+    tone(e, {
+      freq: base,
+      glideTo: base * 1.9,
+      glideDur: 0.34,
+      dur: 0.36,
+      type: 'sawtooth',
+      gain: 0.035 + l * 0.05,
+      filter: 1500 + l * 1800,
+      reverb: 0.18,
+    })
+    tone(e, {
+      freq: 58,
+      glideTo: 44,
+      dur: 0.5,
+      type: 'sine',
+      gain: 0.12 + l * 0.08,
+    })
+    noise(e, {
+      dur: 0.42,
+      gain: 0.025 + l * 0.03,
+      type: 'bandpass',
+      from: 500 + l * 900,
+      to: 2600 + l * 2600,
+      q: 1.6,
+      reverb: 0.25,
+    })
+  },
+
+  /** Hard alarm stab for the last few seconds. */
+  urgent() {
+    const e = engine()
+    if (!e) return
+    ;[0, 0.15].forEach((at) => {
+      tone(e, { freq: 1320, at, dur: 0.11, type: 'square', gain: 0.07, filter: 5200 })
+      tone(e, { freq: 1760, at: at + 0.02, dur: 0.1, type: 'square', gain: 0.05, filter: 6200 })
+    })
+    tone(e, { freq: 74, glideTo: 46, dur: 0.34, type: 'sine', gain: 0.22 })
+    noise(e, { dur: 0.2, gain: 0.05, type: 'highpass', from: 2800 })
+  },
+
+  /** Winner: fanfare plus a cheering crowd. */
+  win() {
+    const e = engine()
+    if (!e) return
+    crowd(e, 0, 3.2, 0.11)
+    ;[60, 64, 67, 72, 76, 79].forEach((m, i) => {
+      bell(e, m, 0.12 + i * 0.11, 0.085, 1.5)
+      tone(e, {
+        freq: midiToFreq(m),
+        at: 0.1 + i * 0.11,
+        dur: 0.7,
+        type: 'sawtooth',
+        gain: 0.045,
+        filter: 2600,
+        reverb: 0.25,
+      })
+    })
+    tone(e, { freq: 48, dur: 1.2, type: 'sine', gain: 0.2 })
+    noise(e, { dur: 1.4, gain: 0.035, type: 'highpass', from: 3200, reverb: 0.5 })
+  },
+
+  /** Not the winner: a soft falling phrase and a low sigh. */
+  lose() {
+    const e = engine()
+    if (!e) return
+    ;[55, 52, 48, 43].forEach((m, i) => {
+      tone(e, {
+        freq: midiToFreq(m),
+        at: i * 0.19,
+        dur: 0.9,
+        type: 'triangle',
+        gain: 0.07,
+        filter: 1600,
+        reverb: 0.4,
+      })
+    })
+    tone(e, { freq: 92, glideTo: 38, glideDur: 1.1, dur: 1.2, type: 'sine', gain: 0.16 })
+    noise(e, { at: 0.1, dur: 1.1, gain: 0.03, type: 'lowpass', from: 900, to: 260, reverb: 0.35 })
+  },
+
+  /** Final-score fanfare for a neutral finish (spectator view). */
   gameOver() {
     const e = engine()
     if (!e) return

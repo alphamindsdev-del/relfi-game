@@ -22,22 +22,22 @@ export function RoomCodeDisplay({ code, joinUrl }: { code: string; joinUrl?: str
   };
 
   return (
-    <div className="panel grid gap-6 p-5 sm:grid-cols-[auto_1fr] sm:items-center sm:p-6">
-      <div className="mx-auto rounded-2xl bg-white p-2.5 shadow-[0_10px_40px_-12px_rgba(139,92,246,0.5)]">
-        <QRCodeSVG value={url} size={132} bgColor="#ffffff" fgColor="#0B0B0D" level="M" />
+    <div className="panel grid gap-4 p-3.5 sm:grid-cols-[auto_1fr] sm:items-center sm:p-4">
+      <div className="mx-auto rounded-2xl bg-white p-2 shadow-[0_10px_40px_-12px_rgba(139,92,246,0.5)]">
+        <QRCodeSVG value={url} size={104} bgColor="#ffffff" fgColor="#0B0B0D" level="M" />
       </div>
 
       <div className="min-w-0">
         <div className="eyebrow">Room code</div>
         <button
           onClick={() => copy(code, "code")}
-          className="mt-2 flex items-center gap-1.5 sm:gap-2"
+          className="mt-1.5 flex items-center gap-1.5 sm:gap-2"
           title="Copy room code"
         >
           {code.split("").map((char, i) => (
             <span
               key={`${char}-${i}`}
-              className="grid h-12 w-9 place-items-center rounded-lg border border-white/10 bg-white/[0.04] font-mono text-2xl font-bold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:border-primary/40 sm:h-14 sm:w-11 sm:text-3xl"
+              className="grid h-10 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.04] font-mono text-xl font-bold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:border-primary/40 sm:h-11 sm:w-9 sm:text-2xl"
             >
               {char}
             </span>
@@ -47,7 +47,7 @@ export function RoomCodeDisplay({ code, joinUrl }: { code: string; joinUrl?: str
           </span>
         </button>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             onClick={() => copy(url, "link")}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"

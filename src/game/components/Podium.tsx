@@ -12,9 +12,9 @@ export function Podium({ players }: { players: Player[] }) {
   const order = [top[1], top[0], top[2]]
     .filter(Boolean)
     .map((p) => ({ player: p, rank: sorted.findIndex((s) => s.id === p.id) + 1 }));
-  const heightFor = (rank: number) => (rank === 1 ? 200 : rank === 2 ? 140 : 100);
+  const heightFor = (rank: number) => (rank === 1 ? 132 : rank === 2 ? 96 : 72);
   return (
-    <div className="flex items-end justify-center gap-4">
+    <div className="flex w-full items-end justify-center gap-3 sm:gap-5">
       {order.map(({ player: p, rank }, i) => {
         return (
           <motion.div
@@ -22,18 +22,18 @@ export function Podium({ players }: { players: Player[] }) {
             initial={{ y: 60, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 + i * 0.15, duration: 0.7, ease: [0.2, 0.9, 0.3, 1] }}
-            className="flex w-24 flex-col items-center gap-3 md:w-32"
+            className="flex w-24 flex-col items-center gap-2 md:w-32"
           >
             <div className="relative">
-              <Avatar name={p.name} hue={p.avatarHue} size={rank === 1 ? 80 : 60} />
+              <Avatar name={p.name} hue={p.avatarHue} size={rank === 1 ? 60 : 46} />
               {rank === 1 && (
-                <Crown className="absolute -top-6 left-1/2 h-7 w-7 -translate-x-1/2" style={{ color: "#F59E0B" }} />
+                <Crown className="absolute -top-5 left-1/2 h-6 w-6 -translate-x-1/2" style={{ color: "#F59E0B" }} />
               )}
               {rank === 2 && <Medal className="absolute -top-3 -right-2 h-5 w-5 text-slate-300" />}
               {rank === 3 && <Medal className="absolute -top-3 -right-2 h-5 w-5" style={{ color: "#CD7F32" }} />}
             </div>
-            <div className="text-center">
-              <div className="font-display text-lg font-bold">{p.name}</div>
+            <div className="max-w-full text-center">
+              <div className="truncate font-display text-sm font-bold sm:text-base">{p.name}</div>
               <TokenCounter value={p.tokens} size="sm" />
             </div>
             <div
@@ -47,7 +47,7 @@ export function Podium({ players }: { players: Player[] }) {
                 boxShadow: rank === 1 ? "var(--shadow-elevated)" : "var(--shadow-card)",
               }}
             >
-              <div className="grid h-full place-items-center font-display text-4xl font-black text-white/60">
+              <div className="grid h-full place-items-center font-display text-3xl font-black text-white/60">
                 {rank}
               </div>
             </div>

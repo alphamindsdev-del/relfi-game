@@ -8,7 +8,7 @@ import type { ApiCategory, ApiDeck, ApiStatementCard, ApiPendingCard, ApiUser } 
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Rel-Fi Admin: Deck management" },
+      { title: "REL·FI Admin: Deck management" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -209,7 +209,7 @@ function Admin() {
             <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
               <ArrowLeft className="h-4 w-4" /> Back to game
             </Link>
-            <div className="hidden font-display text-lg font-bold sm:block">Rel-Fi Admin</div>
+            <div className="hidden font-display text-lg font-bold sm:block">REL·FI Admin</div>
           </div>
           <div className="text-xs uppercase tracking-widest text-muted-foreground">
             {user.display_name} (admin)
@@ -237,7 +237,7 @@ function Admin() {
             <div className="mb-4 flex items-center justify-between">
               <div className="font-display text-lg font-bold">Categories ({categories.length})</div>
               <button
-                onClick={() => setEditingCategory({ name: '', color_hex: '#4ECDC4', short_code: '', icon_key: '', definition: '' })}
+                onClick={() => setEditingCategory({ name: '', color_hex: '#A2C22E', short_code: '', icon_key: '', definition: '' })}
                 className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-sm font-bold text-primary-foreground"
               >
                 <Plus className="h-4 w-4" /> New category
@@ -361,7 +361,7 @@ function Admin() {
                 <div className="mb-3 flex items-center justify-between">
                   <div className="flex items-center gap-2 font-display text-lg font-bold text-amber-300">
                     <Wand2 className="h-4 w-4" />
-                    Pending image cards ({pendingCards.length}) — assign answer & clue
+                    Pending image cards ({pendingCards.length}). Assign answer and clue
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -501,7 +501,7 @@ function Admin() {
                 <label className="text-xs uppercase tracking-widest text-muted-foreground">Color</label>
                 <input
                   type="color"
-                  value={editingCategory.color_hex || '#4ECDC4'}
+                  value={editingCategory.color_hex || '#A2C22E'}
                   onChange={(e) => setEditingCategory({ ...editingCategory, color_hex: e.target.value })}
                   className="mt-1 h-11 w-full rounded-2xl border bg-background/50 p-1 outline-none focus:border-primary"
                 />
@@ -688,7 +688,7 @@ function CardEditorModal({
                 <>
                   <Image className="h-8 w-8" />
                   <span className="text-sm font-medium">Click to upload the statement as an image</span>
-                  <span className="text-xs">PNG, JPG, GIF, WebP (max 5MB) — keeps the image's aspect ratio</span>
+                  <span className="text-xs">PNG, JPG, GIF, WebP (max 5MB). Keeps the image's aspect ratio</span>
                 </>
               )}
             </div>
@@ -898,7 +898,7 @@ function TeamTab() {
           <div className="font-display text-lg font-bold">Team authorisation</div>
           <p className="mt-1 max-w-xl text-xs text-muted-foreground">
             Admins can manage decks and questions, and get the in-game admin editor.
-            Promote every Commons admin here — or list their emails in the backend
+            Promote every Commons admin here, or list their emails in the backend
             <span className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">ADMIN_EMAILS</span>
             secret so they are promoted automatically when they sign in.
           </p>
@@ -1023,7 +1023,7 @@ function TutorialTab() {
           <div className="flex items-center gap-3">
             <Video className="h-8 w-8 text-primary" />
             <div>
-              <div className="font-semibold">How-to-play video</div>
+              <div className="font-semibold">How to play video</div>
               <div className="text-xs text-muted-foreground">
                 {tutorialInfo?.exists
                   ? `Current: ${tutorialInfo.filename} (uploaded ${new Date(tutorialInfo.uploadedAt!).toLocaleDateString()})`

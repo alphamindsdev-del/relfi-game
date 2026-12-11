@@ -6,7 +6,7 @@ import { getTutorialInfo } from "../lib/api";
 export const Route = createFileRoute("/tutorial")({
   head: () => ({
     meta: [
-      { title: "Rel-Fi: How to Play" },
+      { title: "REL·FI: How to Play" },
       { name: "robots", content: "index" },
     ],
   }),
@@ -42,7 +42,7 @@ function TutorialPage() {
           </Link>
           <div className="flex items-center gap-2">
             <Eye className="h-5 w-5 text-primary" />
-            <span className="font-display text-lg font-bold">Rel-Fi Tutorial</span>
+            <span className="font-display text-lg font-bold">REL·FI Tutorial</span>
           </div>
         </header>
 
@@ -86,7 +86,7 @@ function TutorialPage() {
               </video>
             </div>
             <div className="rounded-2xl border bg-card-elevated p-6">
-              <h3 className="font-display text-lg font-bold">Welcome to Rel-Fi</h3>
+              <h3 className="font-display text-lg font-bold">Welcome to REL·FI</h3>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
                 This tutorial walks you through everything you need to know: the five AROPE fiction patterns,
                 how each round works, how to be a Seer, how to think like a Skeptic, and how to win.

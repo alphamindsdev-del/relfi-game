@@ -59,8 +59,8 @@ export function Reveal() {
   const explanation = frictionExplanation || correct?.definition;
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-5 pb-16 pt-24 md:px-8 md:pt-28">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto flex min-h-[100dvh] md:h-[100dvh] w-full max-w-5xl flex-col px-4 pb-3 pt-[4rem] md:px-6">
+      <div className="flex shrink-0 items-center justify-between">
         <button
           onClick={() => setConfirmLeave(true)}
           className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-white/[0.04] text-foreground/70 transition-colors hover:border-white/35 hover:text-foreground"
@@ -79,64 +79,86 @@ export function Reveal() {
         )}
       </div>
 
-      <div className="mt-4 text-center">
-        <div className="eyebrow text-primary">The answer is</div>
-        <motion.div
-          initial={{ opacity: 0, y: 16, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.55, ease: [0.2, 0.9, 0.3, 1] }}
-          className="mt-4 flex flex-col items-center gap-3"
-        >
-          {correct ? (
-            <>
-              <div
-                className="grid h-16 w-16 place-items-center rounded-2xl font-display text-xl font-black text-white"
-                style={{
-                  background: `linear-gradient(135deg, ${correct.color}, color-mix(in oklab, ${correct.color} 55%, black))`,
-                  boxShadow: `0 24px 60px -20px ${correct.color}`,
-                }}
-              >
-                {correct.shortCode ?? correct.name.slice(0, 2)}
+      <div className="mt-2 grid min-h-0 flex-1 gap-3 md:grid-cols-[0.92fr_1.08fr]">
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
+          <div className="text-center md:text-left">
+            <div className="eyebrow text-primary">The answer is</div>
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.55, ease: [0.2, 0.9, 0.3, 1] }}
+              className="mt-3 flex flex-col items-center gap-2.5 md:flex-row md:items-center"
+            >
+              {correct ? (
+                <>
+                  <div
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl font-display text-lg font-black text-white"
+                    style={{
+                      background: `linear-gradient(135deg, ${correct.color}, color-mix(in oklab, ${correct.color} 55%, black))`,
+                      boxShadow: `0 20px 50px -20px ${correct.color}`,
+                    }}
+                  >
+                    {correct.shortCode ?? correct.name.slice(0, 2)}
+                  </div>
+                  <h1 className="font-display text-2xl font-black tracking-tight sm:text-3xl">
+                    {correct.name}
+                  </h1>
+                </>
+              ) : (
+                <h1 className="font-display text-2xl font-bold">Answer unavailable</h1>
+              )}
+            </motion.div>
+            {youEarned > 0 ? (
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[oklch(0.75_0.18_155)]/35 bg-[oklch(0.75_0.18_155)]/10 px-3 py-1 text-xs font-semibold text-[oklch(0.85_0.14_155)]">
+                <Check className="h-3.5 w-3.5" /> You earned {youEarned} token{youEarned === 1 ? "" : "s"}
               </div>
-              <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">
-                {correct.name}
-              </h1>
-            </>
-          ) : (
-            <h1 className="font-display text-3xl font-bold">Answer unavailable</h1>
-          )}
-          {youEarned > 0 ? (
-            <div className="inline-flex items-center gap-2 rounded-full border border-[oklch(0.75_0.18_155)]/35 bg-[oklch(0.75_0.18_155)]/10 px-3 py-1.5 text-xs font-semibold text-[oklch(0.85_0.14_155)]">
-              <Check className="h-3.5 w-3.5" /> You earned {youEarned} token{youEarned === 1 ? "" : "s"}
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted-foreground">
-              No tokens this round — the patterns are slippery.
-            </div>
-          )}
-        </motion.div>
-      </div>
+            ) : (
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-muted-foreground">
+                No tokens this round. The patterns are slippery.
+              </div>
+            )}
+          </div>
 
-      {explanation && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
-          className="panel mx-auto mt-7 max-w-2xl p-4 sm:p-5"
-        >
-          <div className="eyebrow">Why</div>
-          <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">{explanation}</p>
-        </motion.div>
-      )}
+          {explanation && (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.35 }}
+              className="panel p-3.5 sm:p-4"
+            >
+              <div className="eyebrow">Why</div>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/85">{explanation}</p>
+            </motion.div>
+          )}
 
-      <div className="mx-auto mt-6 w-full max-w-2xl space-y-2">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <span className="eyebrow">How everyone mapped it</span>
-          <span className="text-[11px] text-muted-foreground">
-            {Object.keys(round).length} {Object.keys(round).length === 1 ? "answer" : "answers"}
-          </span>
+          <div className="mt-1 flex shrink-0 justify-center md:justify-start">
+            {user && hostUserId && user.id === hostUserId ? (
+              <button
+                onClick={() => {
+                  sfx.whoosh();
+                  hostAdvanceRound();
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-6 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-primary-foreground shadow-lock"
+              >
+                Standings <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <p className="animate-heartbeat text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
+                Standings next…
+              </p>
+            )}
+          </div>
         </div>
 
+        <div className="flex min-h-0 flex-col gap-2">
+          <div className="flex shrink-0 items-center justify-between px-1">
+            <span className="eyebrow">How everyone mapped it</span>
+            <span className="text-[11px] text-muted-foreground">
+              {Object.keys(round).length} {Object.keys(round).length === 1 ? "answer" : "answers"}
+            </span>
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
         {players.map((p, i) => {
           const r = round[p.id];
           const pick = categories.find((c) => c.id === r?.pick);
@@ -150,11 +172,11 @@ export function Reveal() {
               initial={{ opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.15 + i * 0.07 }}
-              className={`flex items-center gap-3 rounded-2xl border p-3 ${
+              className={`flex items-center gap-2.5 rounded-2xl border p-2.5 ${
                 isYou ? "border-primary/40 bg-primary/[0.07]" : "border-white/8 bg-white/[0.02]"
               }`}
             >
-              <Avatar name={p.name} hue={p.avatarHue} size={34} />
+              <Avatar name={p.name} hue={p.avatarHue} size={28} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-semibold">{p.name}</span>
@@ -194,7 +216,7 @@ export function Reveal() {
                     <X className="h-4 w-4 text-destructive" />
                   )
                 ) : (
-                  <span className="text-muted-foreground">–</span>
+                  <span className="text-[10px] text-muted-foreground/40"> </span>
                 )}
               </div>
 
@@ -208,24 +230,8 @@ export function Reveal() {
             </motion.div>
           );
         })}
-      </div>
-
-      <div className="mt-9 flex justify-center">
-        {user && hostUserId && user.id === hostUserId ? (
-          <button
-            onClick={() => {
-              sfx.whoosh();
-              hostAdvanceRound();
-            }}
-            className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-7 py-3.5 font-display text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-lock"
-          >
-            Standings <ArrowRight className="h-4 w-4" />
-          </button>
-        ) : (
-          <p className="animate-heartbeat text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            Standings next…
-          </p>
-        )}
+          </div>
+        </div>
       </div>
 
       <ConfirmModal

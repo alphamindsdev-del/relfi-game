@@ -55,15 +55,15 @@
   --popover-foreground: #f0f8f9;
 
   /* commons mint green (same accent as AlphaMinds Commons) */
-  --primary: #4ecdc4;
+  --primary: #A2C22E;
   --primary-foreground: #0f1923;
-  --primary-glow: #7fe3da;
+  --primary-glow: #CBE96A;
 
   --secondary: #1e3040;
   --secondary-foreground: #f0f8f9;
   --muted: #1b2b39;
   --muted-foreground: #8baab0;
-  --accent: #4ecdc4;
+  --accent: #A2C22E;
   --accent-foreground: #0f1923;
   --destructive: #ef4444;
   --destructive-foreground: #f0f8f9;
@@ -71,7 +71,7 @@
   --warning: #f59e0b;
   --border: #2a4050b3;
   --input: #2a4050b3;
-  --ring: #4ecdc4;
+  --ring: #A2C22E;
 
   /* premium gradients + shadows */
   --gradient-hero: radial-gradient(
@@ -81,7 +81,7 @@
     ),
     radial-gradient(
       circle at 85% 90%,
-      color-mix(in oklab, #3a7a8a 20%, transparent),
+      color-mix(in oklab, #4C6B24 20%, transparent),
       transparent 55%
     ),
     linear-gradient(180deg, #0c1620, #091018);

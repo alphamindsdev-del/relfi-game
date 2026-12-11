@@ -10,10 +10,10 @@ import { motion } from "framer-motion";
 
 const TINTS: Record<string, { a: string; b: string; c: string }> = {
   // AlphaMinds Commons: mint green over deep teal
-  verdant: { a: "#4ecdc4", b: "#3a7a8a", c: "#10b981" },
-  cyan: { a: "#22d3ee", b: "#4ecdc4", c: "#7fe3da" },
-  amber: { a: "#f59e0b", b: "#4ecdc4", c: "#84cc16" },
-  rose: { a: "#fb7185", b: "#4ecdc4", c: "#f59e0b" },
+  verdant: { a: "#a2c22e", b: "#4c6b24", c: "#7d9e1f" },
+  cyan: { a: "#22d3ee", b: "#A2C22E", c: "#CBE96A" },
+  amber: { a: "#f59e0b", b: "#A2C22E", c: "#84cc16" },
+  rose: { a: "#fb7185", b: "#A2C22E", c: "#f59e0b" },
 };
 
 const GRAIN =
