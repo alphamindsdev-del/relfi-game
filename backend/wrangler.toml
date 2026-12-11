@@ -37,5 +37,8 @@ class_name = "RoomState"
 tag = "v1"
 new_sqlite_classes = ["RoomState"]
 
+[vars]
+ALLOWED_ORIGINS = "https://alphamindscommons.com,https://www.alphamindscommons.com,https://alphamindscommons.org,https://www.alphamindscommons.org"
+
 [env]
 [env.production]
