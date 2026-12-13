@@ -79,9 +79,7 @@ export function Lobby() {
           <h1 className="mt-1 font-display text-3xl font-black tracking-tight md:text-4xl">
             Get everyone in
           </h1>
-          <p className="mt-1 max-w-md text-xs text-muted-foreground sm:text-sm">
-            {meta.blurb}. Players join with the code or by scanning the QR.
-          </p>
+
         </div>
 
         <div className="flex items-center gap-2">
@@ -170,11 +168,7 @@ export function Lobby() {
                 </div>
               </div>
             </div>
-          ) : (
-            <p className="border-t border-white/8 pt-4 text-[11px] text-muted-foreground">
-              The host sets the timer and round count. Ready up when you&apos;re set.
-            </p>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -291,7 +285,7 @@ export function Lobby() {
       <ConfirmModal
         open={confirmLeave}
         title="Leave this room?"
-        message="You'll be disconnected and can rejoin with the code if the room is still open."
+        message="You can rejoin with the code if the room is still open."
         onConfirm={() => {
           setConfirmLeave(false);
           resetGame();
@@ -310,12 +304,7 @@ function BroadcastLink({ roomCode }: { roomCode: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/[0.06] px-3 py-2">
       <Eye className="h-4 w-4 shrink-0 text-primary" />
-      <div className="min-w-0 flex-1">
-        <div className="text-xs font-semibold">Broadcast view</div>
-        <div className="text-[11px] text-muted-foreground">
-          A read-only screen for a projector, Zoom or livestream.
-        </div>
-      </div>
+      <div className="min-w-0 flex-1 text-xs font-semibold">Broadcast view</div>
       <button
         onClick={() => {
           navigator.clipboard?.writeText(broadcastUrl).then(() => {

@@ -153,11 +153,7 @@ export function Final() {
                 {restarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
                 Play again
               </button>
-            ) : (
-              <p className="self-center text-[11px] text-muted-foreground">
-                The host can start a fresh room.
-              </p>
-            )}
+            ) : null}
             <button
               onClick={resetGame}
               className="inline-flex items-center gap-2 rounded-full border border-white/12 px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-white/[0.05]"

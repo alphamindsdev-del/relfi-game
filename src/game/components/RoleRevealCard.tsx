@@ -5,19 +5,19 @@ import type { Role } from "../lib/types";
 const roleMeta: Record<Role, { title: string; blurb: string; color: string; Icon: any }> = {
   seer: {
     title: "Seer",
-    blurb: "You've been slipped a private clue. Convince the group without giving yourself away.",
+    blurb: "You hold the clue.",
     color: "#A2C22E",
     Icon: Eye,
   },
   skeptic: {
     title: "Skeptic",
-    blurb: "Trust no one. Decide whether to follow the Seer's pick, or go solo.",
+    blurb: "Follow the Seer, or trust yourself.",
     color: "#F59E0B",
     Icon: Shield,
   },
   solo: {
     title: "Solo",
-    blurb: "It's on you. Read the card. Trust your gut. Lock in.",
+    blurb: "Read the statement. Trust your gut.",
     color: "#22D3EE",
     Icon: User,
   },

@@ -178,9 +178,10 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
             <Link
               to="/tutorial"
               title="How to play"
-              className="glass-panel hidden h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+              className="glass-panel inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
-              <BookOpen className="h-4 w-4" /> How to play
+              <BookOpen className="h-4 w-4" />
+              <span className="hidden sm:inline">How to play</span>
             </Link>
             <AdminTools />
             <SoundToggle />

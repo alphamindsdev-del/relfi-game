@@ -12,7 +12,6 @@ export function LeaderboardScreen() {
   const youId = useGame((s) => s.youId);
   const roundIndex = useGame((s) => s.roundIndex);
   const maxRounds = useGame((s) => s.maxRounds);
-  const mode = useGame((s) => s.mode);
   const hostAdvanceRound = useGame((s) => s.hostAdvanceRound);
   const hostEndGame = useGame((s) => s.hostEndGame);
   const resetGame = useGame((s) => s.resetGame);
@@ -24,8 +23,6 @@ export function LeaderboardScreen() {
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   const isHost = !!user && hostUserId === user.id;
-  const answered = revealData?.perPlayerAnswers ?? [];
-  const youAnswer = answered.find((a: any) => a.userId === youId);
   const roundNumber = roundIndex + (revealData ? 1 : 0);
   const isLastRound = maxRounds > 0 && roundNumber >= maxRounds;
   const leader = [...players].sort((a, b) => b.tokens - a.tokens)[0];
@@ -59,13 +56,9 @@ export function LeaderboardScreen() {
         </div>
         <h1 className="mt-1 font-display text-3xl font-black tracking-tight sm:text-4xl">Standings</h1>
         <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-          {mode === "solo"
-            ? youAnswer?.isCorrect
-              ? "You mapped it correctly."
-              : "Not this one. The next pattern is coming."
-            : leader && leader.tokens > 0
-              ? `${leader.name} leads with ${leader.tokens} token${leader.tokens === 1 ? "" : "s"}.`
-              : "Nobody scored that round. The room is still open."}
+          {leader && leader.tokens > 0
+            ? `${leader.name} leads with ${leader.tokens} token${leader.tokens === 1 ? "" : "s"}.`
+            : "No tokens scored yet."}
         </p>
       </motion.div>
 
@@ -97,16 +90,13 @@ export function LeaderboardScreen() {
             {isLastRound ? "Final standings next…" : "Next round starting…"}
           </p>
         )}
-        {isHost && !isLastRound && (
-          <p className="text-[10px] text-muted-foreground">The next round starts automatically in a few seconds.</p>
-        )}
       </div>
       </div>
 
       <ConfirmModal
         open={confirmLeave}
         title="Leave the game?"
-        message="You'll be disconnected and return to the home screen."
+        message="You will return to the home screen."
         confirmLabel="Leave"
         onConfirm={() => {
           setConfirmLeave(false);

@@ -80,7 +80,7 @@ export function Reveal() {
       </div>
 
       <div className="mt-2 grid min-h-0 flex-1 gap-3 md:grid-cols-[0.92fr_1.08fr]">
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
+        <div className="flex min-h-0 flex-col justify-center gap-3 overflow-y-auto pr-1">
           <div className="text-center md:text-left">
             <div className="eyebrow text-primary">The answer is</div>
             <motion.div
@@ -114,7 +114,7 @@ export function Reveal() {
               </div>
             ) : (
               <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-muted-foreground">
-                No tokens this round. The patterns are slippery.
+                No tokens this round.
               </div>
             )}
           </div>
@@ -237,7 +237,7 @@ export function Reveal() {
       <ConfirmModal
         open={confirmLeave}
         title="Leave the game?"
-        message="You'll be disconnected. The others can keep playing."
+        message="The others can keep playing."
         confirmLabel="Leave"
         onConfirm={() => {
           setConfirmLeave(false);

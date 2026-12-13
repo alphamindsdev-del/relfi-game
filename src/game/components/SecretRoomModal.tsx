@@ -63,7 +63,7 @@ export function SecretRoomModal({
               <div className="mt-4 space-y-3">
                 {clue.kind === "none" && (
                   <p className="rounded-2xl border bg-muted/50 p-4 text-sm text-muted-foreground">
-                    No clue this round. You are operating on instinct. Sell it anyway.
+                    No clue this round.
                   </p>
                 )}
                 {clue.kind === "narrowed" && (
@@ -91,7 +91,7 @@ export function SecretRoomModal({
                       </p>
                     ) : (
                       <p className="rounded-2xl border bg-muted/50 p-4 text-sm text-muted-foreground">
-                        This card has no written clue. Trust your read of the statement.
+                        No written clue.
                       </p>
                     )}
                   </div>
@@ -110,14 +110,10 @@ export function SecretRoomModal({
                         />
                       ) : (
                         <p className="text-sm text-muted-foreground">
-                          This clue points at a pattern that is no longer in the deck.
+                          This pattern is no longer in the deck.
                         </p>
                       )}
                     </div>
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      You know the truth. Do not be too obvious. Persuade the others to follow your
-                      pick.
-                    </p>
                   </div>
                 )}
                 {clue.kind === "image" && (

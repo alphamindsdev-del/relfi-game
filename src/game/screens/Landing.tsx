@@ -201,13 +201,11 @@ export function Landing() {
     }
   }
 
-  const selectedDeck = decks.find((d) => d.id === selectedDeckId);
-
   return (
-    <div className="relative min-h-[100dvh] px-5 pb-12 pt-[4.5rem] md:px-8">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
+    <div className="relative flex min-h-[100dvh] flex-col px-5 pb-10 pt-[4.5rem] md:px-8">
+      <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 py-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
         {/* ── Hero ─────────────────────────────────────────────── */}
-        <div className="min-w-0 pt-2">
+        <div className="min-w-0">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -227,48 +225,11 @@ export function Landing() {
               <span className="text-primary">Map the fiction.</span>
             </h1>
 
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-muted-foreground">
-              Every statement hides a reasoning pattern. Host a room, deal the cards, and find out
-              who can spot the fiction, and who can sell it.
+            <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground">
+              Every statement hides a pattern. Spot the fiction, or sell it.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-2">
-              {["5 AROPE patterns", "Hidden clues", "One screen per player"].map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-muted-foreground"
-                >
-                  {chip}
-                </span>
-              ))}
-            </div>
-
-            <Link
-              to="/tutorial"
-              onClick={() => sfx.click()}
-              className="group mt-8 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-primary"
-            >
-              <span className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.03] transition-colors group-hover:border-primary/40">
-                <Play className="h-3 w-3" fill="currentColor" />
-              </span>
-              Watch the 90 second how to play clip
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </Link>
           </motion.div>
-
-          <div className="mt-12 hidden items-center gap-6 lg:flex">
-            {[
-              { k: "F1 to F5", v: "Authority · Rigidity · Oversimplification · Power · Evidence" },
-              { k: "2 to 6", v: "Players per room" },
-            ].map((s) => (
-              <div key={s.k} className="border-l border-white/10 pl-4">
-                <div className="font-display text-lg font-bold">{s.k}</div>
-                <div className="mt-0.5 max-w-[15rem] text-[11px] leading-snug text-muted-foreground">
-                  {s.v}
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* ── Action card ──────────────────────────────────────── */}
@@ -313,13 +274,7 @@ export function Landing() {
                   </div>
                 </div>
               ) : (
-                <div className="mb-1">
-                  <div className="eyebrow">Welcome</div>
-                  <h2 className="mt-1 font-display text-2xl font-bold">Take a seat</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Sign in to host or join a room. Your token history follows your account.
-                  </p>
-                </div>
+                <h2 className="mb-1 font-display text-2xl font-bold">Take a seat</h2>
               )}
 
               <button
@@ -367,7 +322,7 @@ export function Landing() {
                   to="/admin"
                   className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <Settings className="h-3.5 w-3.5" /> Admin: decks, questions &amp; tutorial
+                  <Settings className="h-3.5 w-3.5" /> Admin panel
                 </Link>
               )}
             </div>
@@ -413,14 +368,7 @@ export function Landing() {
                           >
                             {active && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold">{d.title}</span>
-                            {d.description && (
-                              <span className="block truncate text-[11px] text-muted-foreground">
-                                {d.description}
-                              </span>
-                            )}
-                          </span>
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{d.title}</span>
                           {typeof d.card_count === "number" && (
                             <span className="shrink-0 text-[10px] uppercase tracking-widest text-muted-foreground">
                               {d.card_count} cards
@@ -457,15 +405,10 @@ export function Landing() {
                         >
                           <m.Icon className="h-4 w-4" />
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-2">
-                            <span className="text-sm font-semibold">{m.title}</span>
-                            <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[9px] uppercase tracking-widest text-muted-foreground">
-                              {m.players}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                            {m.blurb}
+                        <span className="flex min-w-0 flex-1 items-center gap-2 self-center">
+                          <span className="text-sm font-semibold">{m.title}</span>
+                          <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[9px] uppercase tracking-widest text-muted-foreground">
+                            {m.players}
                           </span>
                         </span>
                       </button>
@@ -519,14 +462,6 @@ export function Landing() {
                 </div>
               </section>
 
-              {selectedDeck && (
-                <div className="rounded-xl border border-white/8 bg-white/[0.02] px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                  <span className="text-foreground">{selectedDeck.title}</span> ·{" "}
-                  {MODES.find((m) => m.id === selectedMode)?.title} · {gameRounds} rounds ·{" "}
-                  {timerSeconds}s each
-                </div>
-              )}
-
               {authError && <p className="text-xs text-destructive">{authError}</p>}
 
               <button
@@ -543,9 +478,7 @@ export function Landing() {
           {panel === "join" && (
             <form onSubmit={handleJoin} className="flex flex-col gap-4">
               <PanelHeader title="Join a room" onBack={() => setPanel("idle")} />
-              <p className="text-xs text-muted-foreground">
-                Ask the host for the five-character room code.
-              </p>
+              <p className="text-xs text-muted-foreground">Enter the room code.</p>
               <input
                 autoFocus
                 value={code}
@@ -561,11 +494,6 @@ export function Landing() {
               >
                 {loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : "Enter room"}
               </button>
-              {!user && (
-                <p className="text-center text-[11px] text-muted-foreground">
-                  You&apos;ll be asked to sign in first.
-                </p>
-              )}
             </form>
           )}
 
@@ -760,10 +688,10 @@ export function Landing() {
         </motion.div>
       </div>
 
-      <footer className="mx-auto mt-14 flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-5 text-[11px] text-muted-foreground">
+      <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-2">
           <Eye className="h-3.5 w-3.5 text-primary" />
-          <span>REL·FI · AROPE fiction detection</span>
+          <span>REL·FI</span>
         </div>
         <div className="flex items-center gap-4">
           {user?.role === "admin" ? (

@@ -5,7 +5,6 @@ import {
   Check,
   Eye,
   EyeOff,
-  HelpCircle,
   Lock,
   LogOut,
   Send,
@@ -168,9 +167,6 @@ export function Statement() {
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
               The statement
             </div>
-            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-              {categories.length} patterns
-            </div>
           </div>
 
           {statementImageUrl ? (
@@ -182,20 +178,14 @@ export function Statement() {
               />
             </div>
           ) : (
-            <blockquote className="mt-3 font-display text-xl leading-[1.25] tracking-[-0.01em] sm:text-2xl">
-              <span className="text-primary/50">“</span>
-              {statementText || "Analyze the statement and choose the pattern."}
-              <span className="text-primary/50">”</span>
-            </blockquote>
+            <div className="flex min-h-0 flex-1 items-center py-4">
+              <blockquote className="font-display text-2xl leading-[1.2] tracking-[-0.01em] sm:text-3xl lg:text-[2.1rem]">
+                <span className="text-primary/50">“</span>
+                {statementText || "Choose the pattern."}
+                <span className="text-primary/50">”</span>
+              </blockquote>
+            </div>
           )}
-
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.02] p-2.5">
-            <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              Map the <span className="text-foreground">dominant</span> reasoning pattern, not whether
-              you agree with the statement. Power, hierarchy and rigidity are checked before evidence.
-            </p>
-          </div>
 
           {/* table of who has locked in */}
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/8 pt-3">
@@ -229,6 +219,7 @@ export function Statement() {
           transition={{ duration: 0.5, delay: 0.08 }}
           className="panel flex min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden p-4 sm:p-5"
         >
+          {!isSolo && (
           <button
             onClick={() => {
               if (!isSeer) return;
@@ -254,58 +245,16 @@ export function Statement() {
               Review now
             </span>
             <span className="text-[9px] uppercase tracking-[0.18em]">
-              {isSeer ? "Your clue" : isSolo ? "Solo round" : "Seer only"}
+              {isSeer ? "Your clue" : "Seer only"}
             </span>
           </button>
-
-          {isSeer && (
-            <div className="flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/[0.08] p-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/20 text-primary">
-                <Eye className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">You are the Seer</div>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                  You hold the clue. Pick with confidence, then defend it. The others decide whether
-                  to follow you.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {!isSeer && !isSolo && (
-            <div className="flex items-start gap-3 rounded-2xl border border-[var(--warning)]/25 bg-[var(--warning)]/[0.07] p-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--warning)]/15 text-[var(--warning)]">
-                <Shield className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">You are the Skeptic</div>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                  Hear the Seer out. Follow their mapping, or trust your own read and go solo.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {isSolo && (
-            <div className="flex items-start gap-3 rounded-2xl border border-[#22D3EE]/25 bg-[#22D3EE]/[0.07] p-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#22D3EE]/15 text-[#22D3EE]">
-                <User className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">Solo round</div>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                  No clue, no allies. Two tokens for a correct mapping.
-                </p>
-              </div>
-            </div>
           )}
 
           {/* Seer: clue + own pick */}
           {isSeer && (
-            <>
+            <div className="flex flex-1 flex-col justify-start gap-4 md:justify-center">
               <div>
-                <div className="eyebrow mb-2">{locked ? "Your mapping" : "Your mapping"}</div>
+                <div className="eyebrow mb-2">Your mapping</div>
                 <CategoryGrid
                   categories={categories}
                   selectedId={you?.pick}
@@ -313,30 +262,26 @@ export function Statement() {
                   onPick={handlePick}
                 />
               </div>
-
-              <div className="mt-auto pt-1">
+              <div className="shrink-0">
                 {locked ? (
                   <LockedNote label="Mapping locked. Now sell it" />
                 ) : (
                   <LockInButton disabled={!you?.pick} locked={false} onLock={handleLock} />
                 )}
               </div>
-            </>
+            </div>
           )}
 
           {/* Skeptic / multiplayer follower */}
           {!isSeer && !isSolo && (
             <>
               {!revealedSeer ? (
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/8 bg-white/[0.02] px-4 py-8 text-center">
+                <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/[0.02] px-4 py-8 text-center">
                   <span className="relative grid h-12 w-12 place-items-center rounded-full bg-primary/10">
                     <Eye className="h-5 w-5 text-primary" />
                     <span className="absolute inset-0 animate-ping rounded-full border border-primary/30" />
                   </span>
                   <div className="text-sm font-semibold">The Seer is mapping…</div>
-                  <p className="max-w-[16rem] text-[11px] text-muted-foreground">
-                    Their pick appears here the moment they lock it. Then decide: follow or go solo.
-                  </p>
                 </div>
               ) : (
                 <>
@@ -358,18 +303,12 @@ export function Statement() {
                         className="group flex items-center gap-3 rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-3 text-left transition-colors hover:bg-primary/15"
                       >
                         <Check className="h-4 w-4 shrink-0 text-primary" />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold">Follow the Seer</span>
-                          <span className="block text-[11px] text-muted-foreground">
-                            Lock their pick. If they&apos;re right, you both score.
-                          </span>
-                        </span>
+                        <span className="min-w-0 text-sm font-semibold">Follow the Seer</span>
                       </button>
 
                       <div className="hairline" />
 
                       <div>
-                        <div className="eyebrow mb-2">Or trust yourself</div>
                         <CategoryGrid
                           categories={categories}
                           selectedId={you?.pick}
@@ -400,7 +339,7 @@ export function Statement() {
 
           {/* Solo picker */}
           {isSolo && (
-            <>
+            <div className="flex flex-1 flex-col justify-start gap-4 md:justify-center">
               <div>
                 <div className="eyebrow mb-2">Your mapping</div>
                 <CategoryGrid
@@ -410,10 +349,10 @@ export function Statement() {
                   onPick={handlePick}
                 />
               </div>
-              <div className="mt-auto pt-1">
+              <div className="shrink-0">
                 {locked ? <LockedNote label="Locked in" /> : <LockInButton disabled={!you?.pick} locked={false} onLock={handleLock} />}
               </div>
-            </>
+            </div>
           )}
 
           {locked && waitingOn.length > 0 && (
@@ -426,7 +365,7 @@ export function Statement() {
             </div>
           )}
 
-          {isHost && !isSeer && (
+          {isHost && !isSeer && !isSolo && (
             <button
               onClick={() => {
                 if (soundOn) sfx.secret();
@@ -478,7 +417,7 @@ export function Statement() {
       <ConfirmModal
         open={confirmLeave}
         title="Leave this round?"
-        message="You'll be disconnected. The others can keep playing."
+        message="The others can keep playing."
         confirmLabel="Leave"
         onConfirm={() => {
           setConfirmLeave(false);
@@ -489,7 +428,7 @@ export function Statement() {
       <ConfirmModal
         open={confirmEnd}
         title="End the game now?"
-        message="The round stops immediately and final standings are shown."
+        message="Final standings will be shown."
         confirmLabel="End game"
         onConfirm={() => {
           setConfirmEnd(false);
@@ -561,16 +500,7 @@ function CategoryGrid({
             >
               {c.shortCode || c.name.slice(0, 1)}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-semibold leading-tight">{c.name}</span>
-              <span
-                className={`block truncate text-[10px] leading-tight ${
-                  selected ? "text-white/70" : "text-muted-foreground"
-                }`}
-              >
-                {c.definition || " "}
-              </span>
-            </span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight">{c.name}</span>
             {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
           </motion.button>
         );
