@@ -5,6 +5,7 @@ import type {
   ApiStatementCard,
   ApiPendingCard,
   ApiGeneratedCard,
+  ApiLeaderboard,
   ApiUser,
   ApiRoom,
   ApiRoomHistory,
@@ -339,6 +340,12 @@ export async function bulkImportCards(deckId: string, file: File): Promise<{ suc
   })
   if (!res.ok) throw new ApiError(res.status, 'IMPORT_FAILED', 'Import failed')
   return res.json()
+}
+
+// ===== Leaderboard =====
+
+export async function getLeaderboard(period: 'all' | 'week' = 'all'): Promise<ApiLeaderboard> {
+  return request(`/leaderboard?period=${period}`)
 }
 
 // ===== Rooms =====

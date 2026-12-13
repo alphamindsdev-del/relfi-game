@@ -12,6 +12,7 @@ import { wsTicketRoute } from './routes/ws-ticket'
 import { uploadRoutes } from './routes/upload'
 import { adminRoutes } from './routes/admin'
 import { generateRoutes } from './routes/generate'
+import { leaderboardRoutes } from './routes/leaderboard'
 import type { JwtPayload } from './lib/jwt'
 
 export type Env = {
@@ -90,6 +91,7 @@ app.route('/api/rooms', wsTicketRoute)
 app.route('/api/users', usersRoutes)
 app.route('/api/admin', adminRoutes)
 app.route('/api/admin', generateRoutes)
+app.route('/api/leaderboard', leaderboardRoutes)
 app.route('/api', uploadRoutes)
 
 export default app

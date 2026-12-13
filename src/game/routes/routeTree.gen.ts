@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './__root'
 import { Route as IndexRouteImport } from './index'
 import { Route as AdminRouteImport } from './admin'
+import { Route as LeaderboardRouteImport } from './leaderboard'
 import { Route as TutorialRouteImport } from './tutorial'
 import { Route as BroadcastCodeRouteImport } from './broadcast.$code'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardRoute = LeaderboardRouteImport.update({
+  id: '/leaderboard',
+  path: '/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TutorialRoute = TutorialRouteImport.update({
@@ -38,12 +44,14 @@ const BroadcastCodeRoute = BroadcastCodeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/tutorial': typeof TutorialRoute
   '/broadcast/$code': typeof BroadcastCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/tutorial': typeof TutorialRoute
   '/broadcast/$code': typeof BroadcastCodeRoute
 }
@@ -51,20 +59,28 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/tutorial': typeof TutorialRoute
   '/broadcast/$code': typeof BroadcastCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/tutorial' | '/broadcast/$code'
+  fullPaths: '/' | '/admin' | '/leaderboard' | '/tutorial' | '/broadcast/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/tutorial' | '/broadcast/$code'
-  id: '__root__' | '/' | '/admin' | '/tutorial' | '/broadcast/$code'
+  to: '/' | '/admin' | '/leaderboard' | '/tutorial' | '/broadcast/$code'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/leaderboard'
+    | '/tutorial'
+    | '/broadcast/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  LeaderboardRoute: typeof LeaderboardRoute
   TutorialRoute: typeof TutorialRoute
   BroadcastCodeRoute: typeof BroadcastCodeRoute
 }
@@ -83,6 +99,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboard': {
+      id: '/leaderboard'
+      path: '/leaderboard'
+      fullPath: '/leaderboard'
+      preLoaderRoute: typeof LeaderboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tutorial': {
@@ -105,6 +128,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  LeaderboardRoute: LeaderboardRoute,
   TutorialRoute: TutorialRoute,
   BroadcastCodeRoute: BroadcastCodeRoute,
 }

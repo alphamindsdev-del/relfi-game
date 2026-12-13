@@ -13,6 +13,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  Trophy,
   User,
   UserPlus,
   Users,
@@ -303,6 +304,17 @@ export function Landing() {
                 </span>
                 <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
               </button>
+
+              <Link
+                to="/leaderboard"
+                className="group inline-flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-4 font-display text-base font-semibold transition-colors hover:border-white/20 hover:bg-white/[0.05]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Trophy className="h-4 w-4 text-[var(--warning)]" />
+                  Leaderboard
+                </span>
+                <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
+              </Link>
 
               {!user && (
                 <button
@@ -701,6 +713,9 @@ export function Landing() {
           ) : (
             <span>{user ? "Player" : "Guest"}</span>
           )}
+          <Link to="/leaderboard" className="hover:text-foreground">
+            Board
+          </Link>
           <span className="text-white/15">·</span>
           <span>v1.0</span>
         </div>

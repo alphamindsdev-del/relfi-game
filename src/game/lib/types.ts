@@ -44,6 +44,26 @@ export type ApiStatementCard = {
   created_at: number
 }
 
+export type ApiLeaderboardEntry = {
+  id: string
+  display_name: string
+  avatar_url?: string | null
+  tokens: number
+  games: number
+  correct: number
+  answers: number
+  rank: number
+}
+
+export type ApiLeaderboard = {
+  period: 'all' | 'week'
+  entries: ApiLeaderboardEntry[]
+  me: ApiLeaderboardEntry | null
+  total_players: number
+  total_tokens: number
+  updated_at: number
+}
+
 export type ApiGeneratedCard = {
   statement_text: string
   correct_category_id: string

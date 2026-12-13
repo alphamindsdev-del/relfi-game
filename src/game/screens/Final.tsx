@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "@tanstack/react-router";
 import { Crown, Home, Loader2, RotateCcw, Trophy } from "lucide-react";
 import { Podium } from "../components/Podium";
 import { Leaderboard } from "../components/Leaderboard";
@@ -154,6 +155,12 @@ export function Final() {
                 Play again
               </button>
             ) : null}
+            <Link
+              to="/leaderboard"
+              className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-primary transition-colors hover:bg-primary/20"
+            >
+              <Trophy className="h-4 w-4" /> The board
+            </Link>
             <button
               onClick={resetGame}
               className="inline-flex items-center gap-2 rounded-full border border-white/12 px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-white/[0.05]"
