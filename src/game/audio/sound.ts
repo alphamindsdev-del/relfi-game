@@ -285,6 +285,51 @@ export const sfx = {
     noise(e, { dur: 0.42, gain: 0.055, type: 'bandpass', from: 2400, to: 420, q: 0.7, reverb: 0.25 })
   },
 
+  /** The Seer has mapped: a bright zip that tells the table to watch. */
+  seerMapped() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.3, gain: 0.04, type: 'bandpass', from: 900, to: 5200, q: 1.2, reverb: 0.25 })
+    ;[79, 84, 88].forEach((m, i) => bell(e, m, 0.02 + i * 0.05, 0.05, 0.5))
+  },
+
+  /** Answers are closed: a deep impact with a rising tail. */
+  roundClose() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.5, gain: 0.09, type: 'lowpass', from: 1800, to: 180 })
+    tone(e, { freq: 70, glideTo: 34, glideDur: 0.5, dur: 0.6, type: 'sine', gain: 0.26 })
+    tone(e, { freq: 210, glideTo: 520, glideDur: 0.6, dur: 0.7, type: 'sawtooth', gain: 0.05, filter: 2200, reverb: 0.3 })
+  },
+
+  /** You got it right: a snap and a rising major arpeggio. */
+  right() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.05, gain: 0.05, type: 'highpass', from: 4200 })
+    ;[72, 76, 79, 84].forEach((m, i) => bell(e, m, 0.03 + i * 0.055, 0.07, 0.8))
+    tone(e, { freq: 49, dur: 0.5, type: 'sine', gain: 0.16 })
+  },
+
+  /** You missed: a dull drop and a flat tone. */
+  miss() {
+    const e = engine()
+    if (!e) return
+    tone(e, { freq: 150, glideTo: 92, dur: 0.32, type: 'square', gain: 0.08, filter: 700 })
+    tone(e, { freq: 58, dur: 0.5, type: 'sine', gain: 0.18 })
+    noise(e, { dur: 0.3, gain: 0.035, type: 'lowpass', from: 700, to: 220 })
+  },
+
+  /** Standings arrive: an upward sweep that lands on a soft chord. */
+  standings() {
+    const e = engine()
+    if (!e) return
+    noise(e, { dur: 0.5, gain: 0.05, type: 'bandpass', from: 420, to: 5200, q: 0.8, reverb: 0.35 })
+    ;[60, 67, 72, 76].forEach((m, i) => {
+      tone(e, { freq: midiToFreq(m), at: 0.16 + i * 0.05, dur: 0.9, type: 'triangle', gain: 0.06, filter: 3800, reverb: 0.3 })
+    })
+  },
+
   secret() {
     const e = engine()
     if (!e) return

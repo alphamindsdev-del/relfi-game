@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, LogOut, Trophy, XCircle } from "lucide-react";
 import { Leaderboard } from "../components/Leaderboard";
@@ -21,6 +21,11 @@ export function LeaderboardScreen() {
 
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+
+  useEffect(() => {
+    sfx.standings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const isHost = !!user && hostUserId === user.id;
   const roundNumber = roundIndex + (revealData ? 1 : 0);
@@ -87,7 +92,7 @@ export function LeaderboardScreen() {
           </button>
         ) : (
           <p className="animate-heartbeat text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
-            {isLastRound ? "Final standings next…" : "Next round starting…"}
+            Waiting for the host…
           </p>
         )}
       </div>

@@ -53,6 +53,14 @@ interface RoomStorage {
   roundStartTime?: number
   initialized: boolean
   timerSeconds: number
+  /** Kept so a player who reloads on the reveal still sees the answer. */
+  lastReveal?: {
+    correctCategoryId: string
+    correctCategoryName?: string
+    perPlayerAnswers: any[]
+    frictionExplanation?: string
+    tokensAwarded: Record<string, number>
+  }
 }
 
 type ServerEvent =
@@ -327,6 +335,11 @@ export class RoomState extends DurableObject {
 
     this.sendTo(server, { type: 'room:state', state: this.getSanitizedState() })
 
+    // A reload on the reveal must not leave the player on "Revealing the answer...".
+    if (this.storage.phase === 'reveal' && this.storage.lastReveal) {
+      this.sendTo(server, { type: 'round:reveal', ...this.storage.lastReveal })
+    }
+
     server.addEventListener('message', async (msg: MessageEvent) => {
       try {
         const event = JSON.parse(msg.data as string)
@@ -491,6 +504,8 @@ export class RoomState extends DurableObject {
     this.storage.roundIndex = 0
     await this.startNextRound()
   }
+
+  private static HOUSEKEEPING_MS = 15000
 
   /** How long a disconnected host keeps the room before it is handed over. */
   private static HOST_GRACE_MS = 60000
@@ -659,26 +674,31 @@ export class RoomState extends DurableObject {
         trustedSeerId: p.trustedSeerId,
       }))
 
-    this.broadcast({
-      type: 'round:reveal',
+    this.storage.lastReveal = {
       correctCategoryId,
       correctCategoryName: this.storage.categoryOptions.find((c) => c.id === correctCategoryId)?.name,
       perPlayerAnswers,
       frictionExplanation: this.storage.frictionExplanation || '',
       tokensAwarded,
-    })
+    }
+
+    this.broadcast({ type: 'round:reveal', ...this.storage.lastReveal })
 
     await this.saveRoundToD1(correctCategoryId, tokensAwarded)
-    this.storage.timerEnd = Date.now() + 5000
-    this.ctx.storage.setAlarm(this.storage.timerEnd)
+    // No timed advance: the answer and the why stay up until the host presses
+    // continue, so nobody loses the explanation mid read.
+    this.storage.timerEnd = 0
+    this.ctx.storage.setAlarm(Date.now() + RoomState.HOUSEKEEPING_MS)
     await this.persist()
   }
 
   async goToLeaderboard() {
     this.storage.phase = 'leaderboard'
     this.broadcast({ type: 'leaderboard:update', standings: this.getStandings() })
-    this.storage.timerEnd = Date.now() + 8000
-    this.ctx.storage.setAlarm(this.storage.timerEnd)
+    // Standings also wait for the host, so no one is pulled into the next
+    // question while still reading.
+    this.storage.timerEnd = 0
+    this.ctx.storage.setAlarm(Date.now() + RoomState.HOUSEKEEPING_MS)
     await this.persist()
   }
 
@@ -757,14 +777,10 @@ export class RoomState extends DurableObject {
         }
         await this.doReveal()
       }
-    } else if (this.storage.phase === 'reveal') {
-      if (this.storage.timerEnd && Date.now() >= this.storage.timerEnd) {
-        await this.goToLeaderboard()
-      }
-    } else if (this.storage.phase === 'leaderboard') {
-      if (this.storage.timerEnd && Date.now() >= this.storage.timerEnd) {
-        await this.startNextRound()
-      }
+    } else if (this.storage.phase === 'reveal' || this.storage.phase === 'leaderboard') {
+      // The host moves the room on. Keep the alarm ticking so dropouts and
+      // host handover still run while everyone reads.
+      this.ctx.storage.setAlarm(Date.now() + RoomState.HOUSEKEEPING_MS)
     }
 
     for (const p of [...this.storage.players]) {

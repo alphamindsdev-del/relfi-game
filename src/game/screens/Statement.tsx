@@ -5,7 +5,6 @@ import {
   Check,
   Eye,
   EyeOff,
-  Lock,
   LogOut,
   Send,
   Shield,
@@ -86,6 +85,13 @@ export function Statement() {
   const currentCategory = (id?: string) => categories.find((c) => c.id === id);
   const pct = timerSeconds > 0 && timerEnd ? Math.max(0, Math.min(1, (timerEnd - Date.now()) / (timerSeconds * 1000))) : 1;
 
+  // A zip when the Seer's mapping goes public, so the table looks up.
+  useEffect(() => {
+    if (!soundOn || isSolo || !seerPick) return;
+    sfx.seerMapped();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seerPick, soundOn]);
+
   const handlePick = (categoryId: string) => {
     if (locked) return;
     if (soundOn) sfx.select();
@@ -150,13 +156,13 @@ export function Statement() {
         />
       </div>
 
-      <div className="mt-3 grid min-h-0 flex-1 items-stretch gap-3 md:grid-cols-[1.1fr_0.9fr]">
+      <div className="mt-2 grid min-h-0 flex-1 items-stretch gap-2 md:mt-3 md:grid-cols-[1.1fr_0.9fr] md:gap-3">
         {/* ── Statement ─────────────────────────────────────── */}
         <motion.section
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="panel relative flex min-h-0 flex-col justify-between gap-3 overflow-y-auto overflow-x-hidden p-4 sm:p-5"
+          className="panel relative flex min-h-0 flex-col justify-between gap-2 overflow-y-auto overflow-x-hidden p-3 sm:gap-3 sm:p-5"
         >
           <div
             className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-30 blur-3xl"
@@ -178,8 +184,8 @@ export function Statement() {
               />
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 items-center py-4">
-              <blockquote className="font-display text-2xl leading-[1.2] tracking-[-0.01em] sm:text-3xl lg:text-[2.1rem]">
+            <div className="flex min-h-0 flex-1 items-center py-2 sm:py-4">
+              <blockquote className="font-display text-xl leading-[1.25] tracking-[-0.01em] sm:text-3xl lg:text-[2.1rem]">
                 <span className="text-primary/50">“</span>
                 {statementText || "Choose the pattern."}
                 <span className="text-primary/50">”</span>
@@ -188,14 +194,14 @@ export function Statement() {
           )}
 
           {/* table of who has locked in */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/8 pt-3">
+          <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/8 pt-2 sm:mt-3 sm:gap-1.5 sm:pt-3">
             {players.map((p) => {
               const r = round[p.id];
               const isYou = p.id === youId;
               return (
                 <span
                   key={p.id}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] sm:gap-1.5 sm:px-2 sm:py-1 sm:text-[10px] ${
                     r?.locked
                       ? "border-[oklch(0.75_0.18_155)]/35 bg-[oklch(0.75_0.18_155)]/10 text-[oklch(0.85_0.14_155)]"
                       : "border-white/8 text-muted-foreground"
@@ -217,36 +223,22 @@ export function Statement() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.08 }}
-          className="panel flex min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden p-4 sm:p-5"
+          className="panel flex min-h-0 flex-col gap-2 overflow-y-auto overflow-x-hidden p-3 sm:gap-3 sm:p-5"
         >
-          {!isSolo && (
+          {!isSolo && isSeer && (
           <button
             onClick={() => {
-              if (!isSeer) return;
               if (soundOn) sfx.secret();
               setSecretOpen(true);
             }}
-            disabled={!isSeer}
-            title={
-              isSeer
-                ? "Open your private clue"
-                : isSolo
-                  ? "There is no clue in a solo round"
-                  : "Only the Seer sees the clue"
-            }
-            className={`flex shrink-0 items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-              isSeer
-                ? "border-primary/35 bg-primary/10 text-primary hover:bg-primary/15"
-                : "cursor-not-allowed border-white/8 bg-white/[0.02] text-muted-foreground/60"
-            }`}
+            title="Open your private clue"
+            className="flex shrink-0 items-center justify-between rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 sm:py-2.5"
           >
             <span className="inline-flex items-center gap-2">
-              {isSeer ? <Eye className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              <Eye className="h-4 w-4" />
               Review now
             </span>
-            <span className="text-[9px] uppercase tracking-[0.18em]">
-              {isSeer ? "Your clue" : "Seer only"}
-            </span>
+            <span className="text-[9px] uppercase tracking-[0.18em]">Your clue</span>
           </button>
           )}
 
@@ -469,7 +461,7 @@ function CategoryGrid({
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="grid gap-1.5 sm:grid-cols-2 md:grid-cols-1">
+    <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
       {categories.map((c) => {
         const selected = selectedId === c.id;
         return (
@@ -500,7 +492,7 @@ function CategoryGrid({
             >
               {c.shortCode || c.name.slice(0, 1)}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight">{c.name}</span>
+            <span className="min-w-0 flex-1 text-[12px] font-semibold leading-tight sm:text-[13px]">{c.name}</span>
             {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
           </motion.button>
         );

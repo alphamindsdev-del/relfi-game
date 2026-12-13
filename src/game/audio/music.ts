@@ -201,6 +201,16 @@ function playStep(index: number, time: number, spec: MoodSpec) {
     thump(e, time, gain + 0.02)
   }
 
+  // Four to the floor once the round is hot.
+  if (intensity > 0.55 && (inBar === 0 || inBar === 4)) {
+    thump(e, time, spec.pulseGain * 0.75)
+  }
+
+  // Offbeat hats push the energy up with the clock.
+  if (intensity > 0.4 && inBar % 2 === 1) {
+    hat(e, time, 0.01 + intensity * 0.02)
+  }
+
   // Sparse arpeggio over the top, brighter as tension rises.
   const arpChance = 0.35 + intensity * 0.5
   if (Math.random() < arpChance) {
@@ -272,6 +282,27 @@ function thump(e: NonNullable<ReturnType<typeof ensureEngine>>, time: number, ga
   osc.connect(g).connect(e.musicBus)
   osc.start(time)
   osc.stop(time + 0.45)
+}
+
+function hat(e: NonNullable<ReturnType<typeof ensureEngine>>, time: number, gain: number) {
+  const ctx = e.ctx
+  const dur = 0.045
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3)
+  const src = ctx.createBufferSource()
+  src.buffer = buffer
+  src.playbackRate.value = 1.4
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'highpass'
+  filter.frequency.value = 7200
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(gain, time)
+  g.gain.exponentialRampToValueAtTime(0.0001, time + dur)
+  src.connect(filter).connect(g).connect(e.musicBus)
+  src.start(time)
+  src.stop(time + dur)
 }
 
 function sparkle(e: NonNullable<ReturnType<typeof ensureEngine>>, freq: number, time: number, gain: number) {

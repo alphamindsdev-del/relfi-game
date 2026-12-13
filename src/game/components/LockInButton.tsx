@@ -24,7 +24,7 @@ export function LockInButton({
       }}
       disabled={disabled || locked}
       className={cn(
-        "group relative inline-flex items-center gap-3 rounded-full px-10 py-5 text-lg font-display font-bold uppercase tracking-widest transition-all",
+        "group relative inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-base font-display font-bold uppercase tracking-widest transition-all sm:gap-3 sm:px-10 sm:py-5 sm:text-lg",
         locked
           ? "bg-[oklch(0.75_0.18_155)] text-black shadow-lock cursor-default"
           : disabled

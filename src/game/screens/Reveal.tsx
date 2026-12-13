@@ -41,7 +41,12 @@ export function Reveal() {
   useEffect(() => {
     if (!soundOn) return;
     const anyBig = Object.values(round).some((r) => r.awarded >= 3);
-    const t = setTimeout(() => (anyBig ? sfx.tokenBig() : sfx.reveal()), 650);
+    sfx.roundClose();
+    const t = setTimeout(() => {
+      if (anyBig) sfx.tokenBig();
+      else sfx.reveal();
+      window.setTimeout(() => (youEarned > 0 ? sfx.right() : sfx.miss()), 220);
+    }, 650);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soundOn, revealData]);
@@ -79,15 +84,15 @@ export function Reveal() {
         )}
       </div>
 
-      <div className="mt-2 grid min-h-0 flex-1 gap-3 md:grid-cols-[0.92fr_1.08fr]">
-        <div className="flex min-h-0 flex-col justify-center gap-3 overflow-y-auto pr-1">
+      <div className="mt-2 grid min-h-0 flex-1 gap-2 md:grid-cols-[0.92fr_1.08fr] md:gap-3">
+        <div className="flex min-h-0 flex-col justify-center gap-2 overflow-y-auto pr-1 sm:gap-3">
           <div className="text-center md:text-left">
             <div className="eyebrow text-primary">The answer is</div>
             <motion.div
               initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.55, ease: [0.2, 0.9, 0.3, 1] }}
-              className="mt-3 flex flex-col items-center gap-2.5 md:flex-row md:items-center"
+              className="mt-2 flex flex-col items-center gap-2.5 md:flex-row md:items-center sm:mt-3"
             >
               {correct ? (
                 <>
@@ -124,7 +129,7 @@ export function Reveal() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35 }}
-              className="panel p-3.5 sm:p-4"
+              className="panel min-w-0 break-words p-3 sm:p-4"
             >
               <div className="eyebrow">Why</div>
               <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/85">{explanation}</p>
@@ -140,17 +145,17 @@ export function Reveal() {
                 }}
                 className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-6 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-primary-foreground shadow-lock"
               >
-                Standings <ArrowRight className="h-4 w-4" />
+                Continue <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
               <p className="animate-heartbeat text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
-                Standings next…
+                Waiting for the host…
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col gap-2">
+        <div className="flex min-h-0 flex-col justify-center gap-2">
           <div className="flex shrink-0 items-center justify-between px-1">
             <span className="eyebrow">How everyone mapped it</span>
             <span className="text-[11px] text-muted-foreground">
@@ -158,7 +163,7 @@ export function Reveal() {
             </span>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+          <div className="min-h-0 shrink space-y-1 overflow-y-auto pr-1 sm:space-y-1.5">
         {players.map((p, i) => {
           const r = round[p.id];
           const pick = categories.find((c) => c.id === r?.pick);
@@ -172,30 +177,24 @@ export function Reveal() {
               initial={{ opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.15 + i * 0.07 }}
-              className={`flex items-center gap-2.5 rounded-2xl border p-2.5 ${
+              className={`flex items-center gap-2 rounded-2xl border p-2 sm:gap-2.5 sm:p-2.5 ${
                 isYou ? "border-primary/40 bg-primary/[0.07]" : "border-white/8 bg-white/[0.02]"
               }`}
             >
-              <Avatar name={p.name} hue={p.avatarHue} size={28} />
+              <Avatar name={p.name} hue={p.avatarHue} size={26} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-semibold">{p.name}</span>
-                  {isYou && <span className="text-[10px] uppercase tracking-widest text-primary">you</span>}
+                  <span className="truncate text-[13px] font-semibold sm:text-sm">{p.name}</span>
+                  {isYou && <span className="text-[9px] uppercase tracking-widest text-primary sm:text-[10px]">you</span>}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
-                  {meta && <meta.Icon className="h-2.5 w-2.5" />}
+                <div className="mt-0.5 flex items-center gap-1.5 text-[9px] uppercase tracking-widest text-muted-foreground sm:text-[10px]">
+                  {meta && <meta.Icon className="h-2.5 w-2.5 shrink-0" />}
                   <span>{meta?.label ?? "Player"}</span>
-                  {mode !== "solo" && followed && (
-                    <>
+                  {mode !== "solo" && (followed || r?.decision === "solo") && (
+                    <span className="hidden items-center gap-1 sm:inline-flex">
                       <span className="text-white/20">·</span>
-                      <span>followed the Seer</span>
-                    </>
-                  )}
-                  {mode !== "solo" && !followed && r?.decision === "solo" && (
-                    <>
-                      <span className="text-white/20">·</span>
-                      <span>went solo</span>
-                    </>
+                      <span className="whitespace-nowrap">{followed ? "followed the Seer" : "went solo"}</span>
+                    </span>
                   )}
                 </div>
               </div>
@@ -208,7 +207,7 @@ export function Reveal() {
                 </span>
               )}
 
-              <div className="grid w-7 place-items-center">
+              <div className="grid w-5 shrink-0 place-items-center sm:w-7">
                 {r?.pick ? (
                   right ? (
                     <Check className="h-4 w-4" style={{ color: "var(--success)" }} />
@@ -220,7 +219,7 @@ export function Reveal() {
                 )}
               </div>
 
-              <div className="w-12 text-right">
+              <div className="shrink-0 text-right">
                 {r?.awarded ? (
                   <TokenCounter value={r.awarded} size="sm" />
                 ) : (

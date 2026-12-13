@@ -50,7 +50,7 @@ export function CategoryChip({
       {showLabel && (
         <span className="inline-flex items-baseline gap-1.5">
           {category.shortCode && <span className="font-bold opacity-80">{category.shortCode}</span>}
-          <span>{category.name}</span>
+          <span className={size === "sm" ? "hidden sm:inline" : undefined}>{category.name}</span>
         </span>
       )}
     </motion.button>
