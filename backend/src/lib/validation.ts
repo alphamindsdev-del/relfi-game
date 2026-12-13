@@ -41,6 +41,18 @@ export const cardSchema = z.object({
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
 })
 
+export const generateCardsSchema = z.object({
+  deck_id: z.string().min(1),
+  count: z.number().int().min(1).max(12).default(5),
+  difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).default('medium'),
+  category_ids: z.array(z.string()).max(20).optional(),
+  topic: z.string().max(300).optional(),
+})
+
+export const bulkCreateCardsSchema = z.object({
+  cards: z.array(cardSchema).min(1).max(20),
+})
+
 export const createRoomSchema = z.object({
   deck_id: z.string(),
   mode: z.enum(['solo', 'seer_skeptic', 'multiplayer_seer']),

@@ -44,6 +44,14 @@ export type ApiStatementCard = {
   created_at: number
 }
 
+export type ApiGeneratedCard = {
+  statement_text: string
+  correct_category_id: string
+  friction_explanation: string
+  clue_content: string
+  difficulty: 'easy' | 'medium' | 'hard'
+}
+
 export type ApiPendingCard = {
   id: string
   deck_id: string

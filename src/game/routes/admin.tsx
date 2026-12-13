@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Plus, Trash2, Pencil, Loader2, Image, Type, X, Upload, Check, Video, ExternalLink, Images, Wand2, Search, ShieldCheck, ShieldOff } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Pencil, Loader2, Image, Type, X, Upload, Check, Video, ExternalLink, Images, Wand2, Sparkles, Search, ShieldCheck, ShieldOff } from "lucide-react";
 import * as api from "../lib/api";
 import { useAuth } from "../state/auth-store";
-import type { ApiCategory, ApiDeck, ApiStatementCard, ApiPendingCard, ApiUser } from "../lib/types";
+import type { ApiCategory, ApiDeck, ApiStatementCard, ApiPendingCard, ApiGeneratedCard, ApiUser } from "../lib/types";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -30,6 +30,7 @@ function Admin() {
   const [editingCard, setEditingCard] = useState<Partial<ApiStatementCard> | null>(null);
   const [editingCategory, setEditingCategory] = useState<Partial<ApiCategory> | null>(null);
   const [editingDeck, setEditingDeck] = useState<Partial<ApiDeck> | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const bulkFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { loadSession() }, [loadSession])
@@ -330,6 +331,14 @@ function Admin() {
               {selectedDeckId && (
                 <div className="ml-auto flex items-center gap-2">
                   <button
+                    onClick={() => setAiOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/20"
+                    title="Write statements with AI"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    AI generate
+                  </button>
+                  <button
                     onClick={() => bulkFileInputRef.current?.click()}
                     disabled={uploading}
                     className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-bold text-foreground hover:bg-card disabled:opacity-50"
@@ -473,6 +482,18 @@ function Admin() {
           categories={categories}
           onClose={() => setEditingCard(null)}
           onSave={saveCard}
+        />
+      )}
+
+      {aiOpen && selectedDeckId && (
+        <GenerateModal
+          deckId={selectedDeckId}
+          categories={categories}
+          onClose={() => setAiOpen(false)}
+          onCreated={(created) => {
+            setCards((cs) => [...cs, ...created])
+            setAiOpen(false)
+          }}
         />
       )}
 
@@ -855,6 +876,259 @@ function CardEditorModal({
       </div>
     </div>
   );
+}
+
+type AiDraft = ApiGeneratedCard & { keep: boolean }
+
+function GenerateModal({
+  deckId,
+  categories,
+  onClose,
+  onCreated,
+}: {
+  deckId: string
+  categories: ApiCategory[]
+  onClose: () => void
+  onCreated: (cards: ApiStatementCard[]) => void
+}) {
+  const [count, setCount] = useState(5)
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard' | 'mixed'>('medium')
+  const [topic, setTopic] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [drafts, setDrafts] = useState<AiDraft[]>([])
+
+  const chosen = drafts.filter((d) => d.keep && d.statement_text.trim())
+
+  async function generate() {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await api.generateCards(deckId, {
+        count,
+        difficulty,
+        category_ids: picked.length ? picked : undefined,
+        topic: topic.trim() || undefined,
+      })
+      setDrafts(res.map((d) => ({ ...d, keep: true })))
+    } catch (e: any) {
+      setError(e.message || 'Could not generate statements')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function addToDeck() {
+    if (chosen.length === 0) return
+    setSaving(true)
+    setError('')
+    try {
+      const created = await api.bulkCreateCards(
+        deckId,
+        chosen.map((d) => ({
+          statement_text: d.statement_text.trim(),
+          correct_category_id: d.correct_category_id,
+          friction_explanation: d.friction_explanation,
+          clue_content: d.clue_content,
+          difficulty: d.difficulty,
+        }))
+      )
+      onCreated(created)
+    } catch (e: any) {
+      setError(e.message || 'Could not add the cards')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function updateDraft(index: number, patch: Partial<AiDraft>) {
+    setDrafts((ds) => ds.map((d, i) => (i === index ? { ...d, ...patch } : d)))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur md:items-center">
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-t-3xl border bg-card md:rounded-3xl">
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <div className="flex items-center gap-2 font-display text-xl font-bold">
+            <Sparkles className="h-5 w-5 text-primary" /> AI statements
+          </div>
+          <button onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="grid gap-3 sm:grid-cols-[110px_1fr]">
+            <div>
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">How many</label>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={count}
+                onChange={(e) => setCount(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
+                className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">Topic (optional)</label>
+              <input
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Work, family, news…"
+                className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs uppercase tracking-widest text-muted-foreground">Difficulty</label>
+            <div className="mt-1 flex gap-2">
+              {(['easy', 'medium', 'hard', 'mixed'] as const).map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDifficulty(d)}
+                  className={`flex-1 rounded-xl border py-2 text-xs font-semibold uppercase tracking-widest transition ${
+                    difficulty === d
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">Patterns</label>
+              {picked.length > 0 && (
+                <button onClick={() => setPicked([])} className="text-[11px] text-muted-foreground hover:text-foreground">
+                  All patterns
+                </button>
+              )}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {categories.map((cat) => {
+                const on = picked.includes(cat.id)
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() =>
+                      setPicked((p) => (on ? p.filter((id) => id !== cat.id) : [...p, cat.id]))
+                    }
+                    className="rounded-full border px-3 py-1 text-xs font-semibold transition"
+                    style={
+                      on
+                        ? { background: `${cat.color_hex}22`, color: cat.color_hex, borderColor: `${cat.color_hex}66` }
+                        : undefined
+                    }
+                  >
+                    {cat.short_code || cat.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <button
+            onClick={generate}
+            disabled={loading}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary-gradient px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {loading ? 'Writing…' : drafts.length ? 'Generate again' : 'Generate'}
+          </button>
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          {drafts.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs uppercase tracking-widest text-muted-foreground">
+                  Drafts ({chosen.length} of {drafts.length})
+                </div>
+                <div className="flex gap-2 text-[11px]">
+                  <button onClick={() => setDrafts((ds) => ds.map((d) => ({ ...d, keep: true })))} className="text-muted-foreground hover:text-foreground">All</button>
+                  <button onClick={() => setDrafts((ds) => ds.map((d) => ({ ...d, keep: false })))} className="text-muted-foreground hover:text-foreground">None</button>
+                </div>
+              </div>
+
+              {drafts.map((d, i) => (
+                <div key={i} className={`rounded-2xl border p-3 transition ${d.keep ? 'bg-background/40' : 'opacity-50'}`}>
+                  <div className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={d.keep}
+                      onChange={(e) => updateDraft(i, { keep: e.target.checked })}
+                      className="mt-1.5 h-4 w-4 shrink-0"
+                      style={{ accentColor: '#A2C22E' }}
+                    />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <textarea
+                        value={d.statement_text}
+                        onChange={(e) => updateDraft(i, { statement_text: e.target.value })}
+                        rows={2}
+                        className="w-full resize-none rounded-xl border bg-background/50 p-2.5 text-sm outline-none focus:border-primary"
+                      />
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <select
+                          value={d.correct_category_id}
+                          onChange={(e) => updateDraft(i, { correct_category_id: e.target.value })}
+                          className="rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
+                        >
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>{cat.short_code || cat.name} · {cat.name}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={d.difficulty}
+                          onChange={(e) => updateDraft(i, { difficulty: e.target.value as AiDraft['difficulty'] })}
+                          className="rounded-xl border bg-background/50 p-2 text-xs uppercase tracking-widest outline-none focus:border-primary"
+                        >
+                          {(['easy', 'medium', 'hard'] as const).map((lvl) => (
+                            <option key={lvl} value={lvl}>{lvl}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <input
+                        value={d.clue_content}
+                        onChange={(e) => updateDraft(i, { clue_content: e.target.value })}
+                        placeholder="Clue (optional)"
+                        className="w-full rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
+                      />
+                      <textarea
+                        value={d.friction_explanation}
+                        onChange={(e) => updateDraft(i, { friction_explanation: e.target.value })}
+                        rows={2}
+                        placeholder="Why it fits"
+                        className="w-full resize-none rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t px-5 py-4">
+          <button onClick={onClose} className="rounded-full border px-5 py-2.5 text-sm font-medium">Close</button>
+          <button
+            onClick={addToDeck}
+            disabled={saving || chosen.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {saving ? 'Adding…' : `Add ${chosen.length} to deck`}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function TeamTab() {

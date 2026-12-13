@@ -4,6 +4,7 @@ import type {
   ApiDeckDetail,
   ApiStatementCard,
   ApiPendingCard,
+  ApiGeneratedCard,
   ApiUser,
   ApiRoom,
   ApiRoomHistory,
@@ -253,6 +254,29 @@ export const TUTORIAL_VIDEO_URL = `${API_BASE.replace('/api', '')}/api/tutorial/
 
 export async function deleteCard(deckId: string, cardId: string): Promise<void> {
   await request(`/decks/${deckId}/cards/${cardId}`, { method: 'DELETE' })
+}
+
+// ===== AI statement drafts =====
+
+export async function generateCards(deckId: string, data: {
+  count: number
+  difficulty: 'easy' | 'medium' | 'hard' | 'mixed'
+  category_ids?: string[]
+  topic?: string
+}): Promise<ApiGeneratedCard[]> {
+  const res = await request<{ success: boolean; cards: ApiGeneratedCard[] }>('/admin/generate-cards', {
+    method: 'POST',
+    body: JSON.stringify({ deck_id: deckId, ...data }),
+  })
+  return res.cards
+}
+
+export async function bulkCreateCards(deckId: string, cards: ApiGeneratedCard[]): Promise<ApiStatementCard[]> {
+  const res = await request<{ success: boolean; imported: number; cards: ApiStatementCard[] }>(`/decks/${deckId}/cards/bulk-create`, {
+    method: 'POST',
+    body: JSON.stringify({ cards: cards.map((c) => ({ ...c, clue_type: c.clue_content ? 'text' : 'none' })) }),
+  })
+  return res.cards
 }
 
 // ===== Statement image uploads & pending cards =====

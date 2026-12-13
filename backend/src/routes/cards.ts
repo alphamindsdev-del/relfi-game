@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { cardSchema } from '../lib/validation'
+import { cardSchema, bulkCreateCardsSchema } from '../lib/validation'
 import { generateId } from '../lib/ids'
 import { now } from '../lib/db'
 import { uploadImage } from '../lib/uploads'
@@ -64,6 +64,50 @@ cardsRoutes.post('/:id/cards', AuthMiddleware, AdminOnly, zValidator('json', car
 
   const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(id).first()
   return c.json(card, 201)
+})
+
+cardsRoutes.post('/:id/cards/bulk-create', AuthMiddleware, AdminOnly, zValidator('json', bulkCreateCardsSchema), async (c) => {
+  const deckId = c.req.param('id')
+  const { cards } = c.req.valid('json')
+
+  const deck = await c.env.DB.prepare('SELECT id FROM decks WHERE id = ?').bind(deckId).first()
+  if (!deck) return c.json({ error: 'Deck not found', code: 'NOT_FOUND' }, 404)
+
+  const nextRow = await c.env.DB.prepare(
+    'SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM statement_cards WHERE deck_id = ?'
+  ).bind(deckId).first<{ next_order: number }>()
+  let sortOrder = nextRow?.next_order || 1
+
+  const created: any[] = []
+  for (const data of cards) {
+    if (!(data.statement_text || '').trim() && !data.statement_image_url) continue
+
+    const { clue_variant, clue_payload, clue_type, clue_content } = computeClueFields({
+      ...data,
+      clue_type: data.clue_type === 'none' && data.clue_content ? 'text' : data.clue_type,
+    })
+    const id = generateId()
+
+    await c.env.DB.prepare(
+      `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+    ).bind(
+      id, deckId, data.statement_text || '', data.statement_image_url || null,
+      data.correct_category_id, data.friction_explanation || null, clue_variant,
+      clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
+    ).run()
+
+    // A deck with no linked patterns cannot run a round. Link the answers used.
+    await c.env.DB.prepare(
+      'INSERT OR IGNORE INTO deck_categories (deck_id, category_id) VALUES (?, ?)'
+    ).bind(deckId, data.correct_category_id).run()
+
+    const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(id).first()
+    if (card) created.push(card)
+    sortOrder++
+  }
+
+  return c.json({ success: true, imported: created.length, cards: created }, 201)
 })
 
 cardsRoutes.patch('/:id/cards/:cardId', AuthMiddleware, AdminOnly, zValidator('json', cardSchema.partial()), async (c) => {

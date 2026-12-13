@@ -11,6 +11,7 @@ import { usersRoutes } from './routes/users'
 import { wsTicketRoute } from './routes/ws-ticket'
 import { uploadRoutes } from './routes/upload'
 import { adminRoutes } from './routes/admin'
+import { generateRoutes } from './routes/generate'
 import type { JwtPayload } from './lib/jwt'
 
 export type Env = {
@@ -21,6 +22,8 @@ export type Env = {
   RELFI_RATE_LIMITS: KVNamespace
   ASSETS: R2Bucket
   ROOM_STATE: DurableObjectNamespace<import('./durable/RoomState').RoomState>
+  /** Cloudflare Workers AI. Optional so local dev without the binding still runs. */
+  AI?: { run: (model: string, input: unknown) => Promise<unknown> }
   JWT_SECRET: string
   ALPHAMINDS_AUTH_URL?: string
   /** Comma-separated allowlist of admin emails / @domains (see routes/auth.ts). */
@@ -86,6 +89,7 @@ app.route('/api/rooms', roomsRoutes)
 app.route('/api/rooms', wsTicketRoute)
 app.route('/api/users', usersRoutes)
 app.route('/api/admin', adminRoutes)
+app.route('/api/admin', generateRoutes)
 app.route('/api', uploadRoutes)
 
 export default app

@@ -29,6 +29,9 @@ id = "1d0e7d5588494f948ef151b0f5236069"
 binding = "ASSETS"
 bucket_name = "relfi-assets"
 
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "ROOM_STATE"
 class_name = "RoomState"
