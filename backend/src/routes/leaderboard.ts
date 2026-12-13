@@ -26,12 +26,18 @@ type EntryRow = {
 }
 
 function periodSql(period: string) {
+  // Rooms that never left the lobby put players on the board with 0 tokens.
+  // Keep only rooms that started a round.
   if (period !== 'week') {
-    return { join: '', where: '1 = 1', params: [] as unknown[] }
+    return {
+      join: 'JOIN rooms r ON r.id = rp.room_id',
+      where: "r.status <> 'lobby'",
+      params: [] as unknown[],
+    }
   }
   return {
     join: 'JOIN rooms r ON r.id = rp.room_id',
-    where: 'r.created_at >= ?',
+    where: "r.status <> 'lobby' AND r.created_at >= ?",
     params: [Math.floor(Date.now() / 1000) - WEEK_SECONDS] as unknown[],
   }
 }
@@ -101,19 +107,6 @@ leaderboardRoutes.get('/', async (c) => {
     const myGames = mine?.games || 0
 
     if (myGames > 0) {
-      const ahead = await c.env.DB.prepare(
-        `SELECT COUNT(*) AS ahead FROM (
-           SELECT rp.user_id, SUM(rp.total_tokens) AS tokens
-           FROM room_players rp
-           ${join}
-           WHERE ${where}
-           GROUP BY rp.user_id
-           HAVING tokens > ?
-         )`
-      )
-        .bind(...params, myTokens)
-        .first<{ ahead: number }>()
-
       const stats = await c.env.DB.prepare(
         `SELECT u.id, u.display_name, u.avatar_url,
            COALESCE(a.correct, 0) AS correct,
@@ -132,6 +125,21 @@ leaderboardRoutes.get('/', async (c) => {
         .first<{ id: string; display_name: string; avatar_url?: string | null; correct: number; answers: number }>()
 
       if (stats) {
+        // Same order as the list: tokens first, then the display name.
+        const ahead = await c.env.DB.prepare(
+          `SELECT COUNT(*) AS ahead FROM (
+             SELECT rp.user_id, SUM(rp.total_tokens) AS tokens, u.display_name
+             FROM room_players rp
+             ${join}
+             JOIN users u ON u.id = rp.user_id
+             WHERE ${where}
+             GROUP BY rp.user_id
+             HAVING tokens > ? OR (tokens = ? AND lower(u.display_name) < lower(?))
+           )`
+        )
+          .bind(...params, myTokens, myTokens, stats.display_name)
+          .first<{ ahead: number }>()
+
         me = {
           ...stats,
           avatar_url: stats.avatar_url || null,

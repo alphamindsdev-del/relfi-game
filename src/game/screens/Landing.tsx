@@ -204,7 +204,7 @@ export function Landing() {
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col px-5 pb-10 pt-[4.5rem] md:px-8">
-      <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 py-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
+      <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-center gap-8 py-4 sm:gap-10 sm:py-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
         {/* ── Hero ─────────────────────────────────────────────── */}
         <div className="min-w-0">
           <motion.div
@@ -307,7 +307,7 @@ export function Landing() {
 
               <Link
                 to="/leaderboard"
-                className="group inline-flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-4 font-display text-base font-semibold transition-colors hover:border-white/20 hover:bg-white/[0.05]"
+                className="group inline-flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-3.5 font-display text-base font-semibold transition-colors hover:border-white/20 hover:bg-white/[0.05]"
               >
                 <span className="inline-flex items-center gap-3">
                   <Trophy className="h-4 w-4 text-[var(--warning)]" />
