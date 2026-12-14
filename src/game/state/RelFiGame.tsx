@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Sparkles } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
 import { SoundToggle } from "../components/SoundToggle";
 import { Background } from "../components/Background";
@@ -16,6 +16,7 @@ import { LeaderboardScreen } from "../screens/LeaderboardScreen";
 import { Final } from "../screens/Final";
 import { useGame } from "./store";
 import { useAuth } from "./auth-store";
+import { useUi } from "./ui-store";
 import { relfiSocket } from "../lib/ws";
 import { sfx, unlockAudio } from "../audio/sound";
 import { setIntensity, setMood, startMusic, stopMusic, type Mood } from "../audio/music";
@@ -67,6 +68,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   const user = useAuth((s) => s.user);
   const loadSession = useAuth((s) => s.loadSession);
   const initialized = useAuth((s) => s.initialized);
+  const setLandingPanel = useUi((s) => s.setLandingPanel);
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -89,6 +91,11 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   useEffect(() => {
     if (mode === "embedded" && phase === "landing" && initialized) setPhase("lobby");
   }, [mode, phase, setPhase, initialized]);
+
+  // Panels belong to the landing screen. Reset them once play starts.
+  useEffect(() => {
+    if (phase !== "landing") setLandingPanel("idle");
+  }, [phase, setLandingPanel]);
 
   // Browsers only allow audio after a gesture. Arm the score on the first one.
   useEffect(() => {
@@ -154,10 +161,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
               sfx.click();
             }}
           >
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-white">
-              <Sparkles className="h-4 w-4" strokeWidth={2.5} />
-            </span>
-            <span className="font-display text-base font-extrabold uppercase tracking-[0.12em] text-foreground">
+            <span className="font-display text-lg font-extrabold uppercase tracking-[0.14em] text-foreground">
               REL<span className="text-primary">·</span>FI
             </span>
             {inGame && (
@@ -173,7 +177,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
             )}
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               to="/tutorial"
               title="How to play"
@@ -184,15 +188,36 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
             </Link>
             <AdminTools />
             <SoundToggle />
-            {user && (
-              <div className="ml-0.5">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  if (!inGame) setLandingPanel("profile");
+                }}
+                className="ml-0.5 shrink-0 pr-0.5"
+                title={inGame ? user.display_name : "Your profile"}
+              >
                 <Avatar
                   name={user.display_name}
                   hue={user.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 360}
                   size={32}
                   avatarUrl={user.avatar_url}
                 />
-              </div>
+              </button>
+            ) : (
+              !inGame && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.click();
+                    setLandingPanel("login");
+                  }}
+                  className="ml-0.5 shrink-0 rounded-full border-2 border-[#e5e5e5] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.04em] text-[#1cb0f6] transition-colors hover:bg-[#f7f7f7] sm:px-3.5 sm:text-xs"
+                >
+                  Sign in
+                </button>
+              )
             )}
           </div>
         </div>
