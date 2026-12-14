@@ -20,6 +20,7 @@ import { RoomCodeDisplay } from "../components/RoomCodeDisplay";
 import { Avatar } from "../components/Avatar";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { sfx } from "../audio/sound";
+import { relfiSocket } from "../lib/ws";
 
 const MODE_META: Record<string, { label: string; min: number; blurb: string }> = {
   solo: { label: "Solo", min: 1, blurb: "You alone against the pattern" },
@@ -45,6 +46,8 @@ export function Lobby() {
   const mode = useGame((s) => s.mode);
   const timerSeconds = useGame((s) => s.timerSeconds);
   const maxRounds = useGame((s) => s.maxRounds);
+  const botFill = useGame((s) => s.botFill);
+  const setBotFill = useGame((s) => s.setBotFill);
 
   const youReady = players.find((p) => user && p.id === user.id)?.ready ?? false;
   const isHost = !!user && hostUserId === user.id;
@@ -59,6 +62,14 @@ export function Lobby() {
   useEffect(() => {
     if (error) setDismissedError(false);
   }, [error]);
+
+  // Seat the house bots once the room socket is live. They are added by the
+  // host, so the room opens with a full table ready to start.
+  useEffect(() => {
+    if (!connected || !botFill || !isHost) return;
+    for (let i = 0; i < botFill; i++) relfiSocket.send({ type: "host:add_bot" });
+    setBotFill(0);
+  }, [connected, botFill, isHost, setBotFill]);
 
   const startHint = !connected
     ? "Reconnecting…"
@@ -194,7 +205,7 @@ export function Lobby() {
           </span>
         </div>
 
-        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 content-center gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
           {players.map((p, i) => {
             const isYou = !!user && p.id === user.id;
             const isHostPlayer = p.id === hostUserId;
@@ -257,10 +268,10 @@ export function Lobby() {
               sfx.select();
               playerReady();
             }}
-            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 font-display text-sm font-bold transition-colors ${
+            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 font-display text-sm font-extrabold uppercase tracking-[0.04em] transition-colors ${
               youReady
-                ? "border-primary/60 bg-primary/15 text-primary"
-                : "border-white/12 hover:bg-white/[0.04]"
+                ? "border-[#b8e986] bg-[#eefbd9] text-[#3f8a00]"
+                : "border-[#e5e5e5] text-[#1cb0f6] hover:bg-[#f7f7f7]"
             }`}
           >
             {youReady ? <Check className="h-4 w-4" /> : null}
@@ -274,7 +285,7 @@ export function Lobby() {
             }}
             disabled={!canStart}
             title={isHost ? startHint : "Only the host can start"}
-            className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary-gradient px-4 py-3 font-display text-base font-bold text-primary-foreground shadow-lock transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:scale-100"
+            className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-4 py-3 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:cursor-not-allowed disabled:bg-[#e5e5e5] disabled:text-[#afafaf] disabled:shadow-none"
           >
             <Play className="h-4 w-4" fill="currentColor" />
             {isHost ? startHint : "Waiting for the host"}

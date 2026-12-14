@@ -31,19 +31,14 @@ export function CategoryChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center rounded-full border font-medium transition-colors",
+        "inline-flex items-center rounded-full border-2 font-bold transition-colors",
         sizes,
-        selected
-          ? "text-white"
-          : "text-foreground hover:bg-[color-mix(in_oklab,var(--card)_60%,transparent)]",
+        selected ? "text-white" : "text-foreground",
         disabled && "opacity-50 cursor-not-allowed"
       )}
       style={{
-        borderColor: selected ? category.color : `color-mix(in oklab, ${category.color} 40%, transparent)`,
-        background: selected
-          ? `linear-gradient(135deg, ${category.color}, color-mix(in oklab, ${category.color} 70%, black))`
-          : `color-mix(in oklab, ${category.color} 12%, transparent)`,
-        boxShadow: selected ? `0 8px 24px -8px ${category.color}` : undefined,
+        borderColor: selected ? category.color : `color-mix(in oklab, ${category.color} 30%, white)`,
+        background: selected ? category.color : `color-mix(in oklab, ${category.color} 10%, white)`,
       }}
     >
       <Icon className={size === "sm" ? "h-3.5 w-3.5" : size === "lg" ? "h-5 w-5" : "h-4 w-4"} />

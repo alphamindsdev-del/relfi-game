@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Bot,
   Check,
   Eye,
   Loader2,
@@ -34,7 +35,7 @@ const MODES = [
     blurb: "One sees the clue. One decides whether to believe them.",
     players: "2 players",
     Icon: Shield,
-    accent: "#A2C22E",
+    accent: "#58CC02",
   },
   {
     id: "multiplayer_seer" as const,
@@ -42,7 +43,7 @@ const MODES = [
     blurb: "A rotating Seer against a table of skeptics. Follow, or trust yourself.",
     players: "3 to 6 players",
     Icon: Users,
-    accent: "#22D3EE",
+    accent: "#1CB0F6",
   },
   {
     id: "solo" as const,
@@ -50,7 +51,7 @@ const MODES = [
     blurb: "No bluffing. Just you against the pattern.",
     players: "1 player",
     Icon: User,
-    accent: "#F59E0B",
+    accent: "#FFC800",
   },
 ];
 
@@ -90,6 +91,7 @@ export function Landing() {
   const [loading, setLoading] = useState(false);
   const [joinError, setJoinError] = useState("");
   const [pendingJoinCode, setPendingJoinCode] = useState("");
+  const [pendingQuick, setPendingQuick] = useState<"solo" | "bots" | null>(null);
 
   useEffect(() => {
     if (panel !== "host" || !user) return;
@@ -125,6 +127,38 @@ export function Landing() {
   useEffect(() => {
     useGame.setState({ maxRounds: gameRounds });
   }, [gameRounds]);
+
+  // One tap into a game: solo needs no table, bots fill one for you.
+  async function quickPlay(kind: "solo" | "bots") {
+    unlockAudio();
+    sfx.start();
+    if (!useAuth.getState().user) {
+      setPendingQuick(kind);
+      setPanel("login");
+      return;
+    }
+    setAuthError("");
+    setLoading(true);
+    try {
+      let list = decks;
+      if (!list.length) {
+        list = await api.getDecks(true);
+        setDecks(list);
+      }
+      const deck = list.find((d) => d.id === selectedDeckId) ?? list[0];
+      if (!deck) {
+        setAuthError("No published deck yet.");
+        setPanel("host");
+        setLoading(false);
+        return;
+      }
+      setSelectedDeckId(deck.id);
+      await createAndHost(deck.id, kind === "solo" ? "solo" : "multiplayer_seer", kind === "bots" ? 3 : 0);
+    } catch (e: any) {
+      setAuthError(e.message || "Could not start the game");
+    }
+    setLoading(false);
+  }
 
   function handleHost() {
     unlockAudio();
@@ -176,6 +210,11 @@ export function Landing() {
         const pending = pendingJoinCode;
         setPendingJoinCode("");
         await joinByCode(pending);
+      } else if (pendingQuick) {
+        const pending = pendingQuick;
+        setPendingQuick(null);
+        setPanel("idle");
+        await quickPlay(pending);
       } else {
         setPanel("idle");
       }
@@ -194,6 +233,11 @@ export function Landing() {
         const pending = pendingJoinCode;
         setPendingJoinCode("");
         await joinByCode(pending);
+      } else if (pendingQuick) {
+        const pending = pendingQuick;
+        setPendingQuick(null);
+        setPanel("idle");
+        await quickPlay(pending);
       } else {
         setPanel("idle");
       }
@@ -203,33 +247,30 @@ export function Landing() {
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col px-5 pb-10 pt-[4.5rem] md:px-8">
+    <div className="relative flex min-h-[100dvh] flex-col px-5 pb-6 pt-[4rem] md:px-8">
       <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-center gap-8 py-4 sm:gap-10 sm:py-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
         {/* ── Hero ─────────────────────────────────────────────── */}
         <div className="min-w-0">
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7 }}
+            transition={{ duration: 0.5 }}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#f2fbe8] px-3 py-1.5">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#3f8a00]">
+                Live party game
               </span>
-              <span className="eyebrow text-primary">Live social deduction</span>
             </div>
 
-            <h1 className="mt-6 font-display text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-6xl lg:text-7xl">
+            <h1 className="mt-4 max-w-md font-display text-[2.5rem] leading-[1.05] sm:text-[3rem] lg:max-w-lg lg:text-[3.5rem]">
               Read the room.
-              <br />
-              <span className="text-primary">Map the fiction.</span>
+              <span className="block text-primary">Spot the Seer.</span>
             </h1>
 
-            <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground">
-              Every statement hides a pattern. Spot the fiction, or sell it.
+            <p className="mt-4 max-w-sm text-base font-semibold leading-relaxed text-muted-foreground sm:text-lg">
+              One clue. One bluff. Lock your answer and take the tokens.
             </p>
-
           </motion.div>
         </div>
 
@@ -238,10 +279,10 @@ export function Landing() {
           initial={{ opacity: 0, y: 26 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.12, duration: 0.7 }}
-          className="panel w-full min-w-0 p-5 sm:p-7"
+          className="panel w-full min-w-0 p-4 sm:p-6"
         >
           {panel === "idle" && (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2.5">
               {user ? (
                 <div className="mb-1 flex items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/[0.02] px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -278,43 +319,54 @@ export function Landing() {
                 <h2 className="mb-1 font-display text-2xl font-bold">Take a seat</h2>
               )}
 
-              <button
-                onClick={handleHost}
-                className="group relative inline-flex items-center justify-between overflow-hidden rounded-2xl bg-primary-gradient px-5 py-5 text-left font-display text-lg font-bold text-primary-foreground shadow-lock transition-transform hover:scale-[1.015] active:scale-[0.99]"
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Play className="h-5 w-5" fill="currentColor" />
-                  Host a game
-                </span>
-                <ArrowRight className="h-4 w-4 opacity-70 transition-transform group-hover:translate-x-1 group-hover:opacity-100" />
-                <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/20 blur-2xl" />
-              </button>
+              <Choice
+                label="Play solo"
+                note="You against the pattern"
+                Icon={User}
+                color="#FFC800"
+                onClick={() => quickPlay("solo")}
+              />
+              <Choice
+                label="Play with bots"
+                note="Three bots fill the table"
+                Icon={Bot}
+                color="#CE82FF"
+                onClick={() => quickPlay("bots")}
+              />
 
               <button
+                onClick={handleHost}
+                className="mt-1 inline-flex w-full items-center justify-between gap-3 rounded-2xl bg-primary-gradient px-5 py-4 text-left font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground"
+              >
+                <span className="inline-flex items-center gap-3">
+                  {loading ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Play className="h-5 w-5" fill="currentColor" />
+                  )}
+                  Host a party
+                </span>
+                <ArrowRight className="h-4 w-4 opacity-80" />
+              </button>
+
+              <Choice
+                label="Join with a code"
+                note="Have a room code"
+                Icon={LogIn}
+                color="#1CB0F6"
                 onClick={() => {
                   unlockAudio();
                   sfx.click();
                   setPanel("join");
                 }}
-                className="group inline-flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-5 font-display text-lg font-semibold transition-colors hover:border-white/20 hover:bg-white/[0.05]"
-              >
-                <span className="inline-flex items-center gap-3">
-                  <LogIn className="h-5 w-5 text-primary" />
-                  Join with a code
-                </span>
-                <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
-              </button>
-
-              <Link
+              />
+              <Choice
+                label="Tokens board"
+                note="Every player, every token"
+                Icon={Trophy}
+                color="#FF9600"
                 to="/leaderboard"
-                className="group inline-flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-3.5 font-display text-base font-semibold transition-colors hover:border-white/20 hover:bg-white/[0.05]"
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Trophy className="h-4 w-4 text-[var(--warning)]" />
-                  Leaderboard
-                </span>
-                <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
-              </Link>
+              />
 
               {!user && (
                 <button
@@ -322,10 +374,10 @@ export function Landing() {
                     sfx.click();
                     setPanel("login");
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-primary/25 bg-primary/5 px-5 py-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary/10"
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-[#e5e5e5] px-5 py-3 text-sm font-extrabold uppercase tracking-[0.04em] text-[#1cb0f6] transition-colors hover:bg-[#f7f7f7]"
                 >
                   <UserPlus className="h-4 w-4" />
-                  Sign in or create an account
+                  Sign in
                 </button>
               )}
 
@@ -700,7 +752,7 @@ export function Landing() {
         </motion.div>
       </div>
 
-      <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4 text-[11px] text-muted-foreground">
+      <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t-2 border-[#e5e5e5] pt-4 text-[11px] font-bold text-muted-foreground">
         <div className="flex items-center gap-2">
           <Eye className="h-3.5 w-3.5 text-primary" />
           <span>REL·FI</span>
@@ -721,6 +773,54 @@ export function Landing() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function Choice({
+  label,
+  note,
+  Icon,
+  color,
+  onClick,
+  to,
+}: {
+  label: string;
+  note?: string;
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  color: string;
+  onClick?: () => void;
+  to?: string;
+}) {
+  const body = (
+    <>
+      <span
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                        style={{ background: `${color}${color === "#FFC800" ? "2e" : "26"}`, color }}
+      >
+        <Icon className="h-5 w-5" strokeWidth={2.5} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-[15px] font-extrabold uppercase tracking-[0.02em]">
+          {label}
+        </span>
+        {note && <span className="mt-0.5 block text-xs font-semibold text-muted-foreground">{note}</span>}
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-[#c9c9c9]" />
+    </>
+  );
+  const className =
+    "flex w-full items-center gap-3 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3.5 py-2.5 text-left transition-colors hover:bg-[#f7f7f7] active:translate-y-[2px]";
+  if (to) {
+    return (
+      <Link to={to} className={className}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {body}
+    </button>
   );
 }
 

@@ -35,6 +35,10 @@ type Store = {
   seerPicks: Record<string, string>
   connected: boolean
   error: string | null
+  /** How many house bots to seat once the room socket is live. */
+  botFill: number
+  /** Bots used by this game, so Play again restores the same table. */
+  botCount: number
 
   setPhase: (p: Phase) => void
   toggleSound: () => void
@@ -43,7 +47,7 @@ type Store = {
   connect: (roomId: string, ticket: string, roomCode?: string) => void
   disconnect: () => void
   tryReconnect: () => Promise<boolean>
-  createAndHost: (deckId: string, mode: string) => Promise<void>
+  createAndHost: (deckId: string, mode: string, bots?: number) => Promise<void>
   joinByCode: (code: string) => Promise<void>
   startLocalGame: () => void
   startGame: () => void
@@ -56,6 +60,7 @@ type Store = {
   hostForceReveal: () => void
   hostEndGame: () => void
   playerReady: () => void
+  setBotFill: (n: number) => void
   resetGame: () => void
   applyWsEvent: (event: WsServerEvent) => void
 }
@@ -90,15 +95,17 @@ export const useGame = create<Store>((set, get) => ({
   seerPicks: {},
   connected: false,
   error: null,
+  botFill: 0,
+  botCount: 0,
 
   setPhase: (p) => set({ phase: p }),
   toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
   toggleMusic: () => set((s) => ({ musicOn: !s.musicOn })),
 
   playAgain: async () => {
-    const { deckId, mode } = get()
+    const { deckId, mode, botCount } = get()
     if (deckId && mode) {
-      await get().createAndHost(deckId, mode)
+      await get().createAndHost(deckId, mode, botCount)
       return
     }
     get().resetGame()
@@ -152,15 +159,21 @@ export const useGame = create<Store>((set, get) => ({
         get().connect(roomId, oldTicket)
         return true
       }
+      set({ phase: 'landing' })
+      return false
     } catch {
       localStorage.removeItem('relfi_room_id')
       localStorage.removeItem('relfi_ticket')
       localStorage.removeItem('relfi_room_code')
+      localStorage.removeItem('relfi_you_id')
+      // The old room is gone or closed. Never leave the player stranded in an
+      // empty lobby: send them back to the landing screen.
+      set({ phase: 'landing', connected: false, roomCode: '', roomId: '', players: [] })
     }
     return false
   },
 
-  createAndHost: async (deckId, mode) => {
+  createAndHost: async (deckId, mode, bots = 0) => {
     const { room_id, room_code } = await api.createRoom(deckId, mode)
     const { ticket } = await api.joinRoom(room_code)
     const user = useAuth.getState().user
@@ -169,7 +182,7 @@ export const useGame = create<Store>((set, get) => ({
       localStorage.setItem('relfi_you_id', youId)
       localStorage.setItem('relfi_host_user_id', youId)
     }
-    set({ roomCode: room_code, roomId: room_id, hostUserId: youId, deckId, mode: mode as any, phase: 'lobby', youId })
+    set({ roomCode: room_code, roomId: room_id, hostUserId: youId, deckId, mode: mode as any, phase: 'lobby', youId, botFill: bots, botCount: bots })
     const timer = get().timerSeconds
     const rounds = get().maxRounds
     get().connect(room_id, ticket, room_code)
@@ -216,6 +229,7 @@ export const useGame = create<Store>((set, get) => ({
   hostEndGame: () => relfiSocket.send({ type: 'host:end_game' }),
 
   playerReady: () => relfiSocket.send({ type: 'player:ready' }),
+  setBotFill: (n) => set({ botFill: n }),
 
   resetGame: () => {
     if (typeof window !== 'undefined') {
@@ -229,7 +243,7 @@ export const useGame = create<Store>((set, get) => ({
       phase: 'landing', roomCode: '', roomId: '', hostUserId: '', connected: false,
       players: [], round: {}, categories: [], youRole: null, clue: null,
       roundIndex: 0, standings: [], finalStandings: [], seerPicks: {}, error: null,
-      statementText: '', statementImageUrl: '', maxRounds: 5,
+      statementText: '', statementImageUrl: '', maxRounds: 5, botFill: 0, botCount: 0,
     })
   },
 

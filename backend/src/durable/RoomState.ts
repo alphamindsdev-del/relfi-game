@@ -16,6 +16,8 @@ interface PlayerState {
   trustedSeerId?: string
   tokens: number
   disconnectedAt?: number
+  /** A house bot: lives only in room memory, never in D1 or the board. */
+  isBot?: boolean
 }
 
 interface CardData {
@@ -83,6 +85,8 @@ type ServerEvent =
   | { type: 'host:changed'; hostUserId: string }
   | { type: 'phase:changed'; phase: Phase; seconds?: number; timerEnd?: number; maxRounds?: number }
   | { type: 'error'; code: string; message: string }
+
+const BOT_NAMES = ['Milo', 'Nora', 'Theo', 'Ivy', 'Remy']
 
 export class RoomState extends DurableObject {
   storage: RoomStorage
@@ -405,6 +409,29 @@ export class RoomState extends DurableObject {
         break
       }
 
+      case 'host:add_bot': {
+        if (userId !== this.storage.hostUserId) return
+        if (this.storage.phase !== 'lobby') return
+        if (this.storage.players.length >= 6) return
+        const used = new Set(this.storage.players.map((p) => p.displayName))
+        const name =
+          BOT_NAMES.find((n) => !used.has(n)) ||
+          `Bot ${this.storage.players.filter((p) => p.isBot).length + 1}`
+        const bot: PlayerState = {
+          userId: `bot-${crypto.randomUUID()}`,
+          displayName: name,
+          connected: true,
+          ready: true,
+          locked: false,
+          tokens: 0,
+          isBot: true,
+        }
+        this.storage.players.push(bot)
+        this.broadcast({ type: 'player:joined', userId: bot.userId, displayName: bot.displayName })
+        this.broadcast({ type: 'room:state', state: this.getSanitizedState() })
+        break
+      }
+
       case 'host:set_timer': {
         if (userId !== this.storage.hostUserId) return
         const secs = Math.max(10, Math.min(120, event.seconds || 45))
@@ -520,7 +547,7 @@ export class RoomState extends DurableObject {
     // over once they have been gone for the full grace window.
     if (host?.disconnectedAt && Date.now() - host.disconnectedAt < RoomState.HOST_GRACE_MS) return
 
-    const replacement = this.storage.players.find((p) => p.connected)
+    const replacement = this.storage.players.find((p) => p.connected && !p.isBot)
     if (replacement) {
       this.storage.hostUserId = replacement.userId
       this.broadcast({ type: 'host:changed', hostUserId: replacement.userId })
@@ -609,6 +636,60 @@ export class RoomState extends DurableObject {
 
     this.ctx.storage.setAlarm(this.storage.timerEnd)
     this.storage.roundIndex++
+    this.scheduleBotAnswers()
+    await this.persist()
+  }
+
+  /**
+   * Bots answer on their own, a beat after the statement appears. They read
+   * the seer's public pick when there is one, the same as a human can.
+   */
+  private scheduleBotAnswers() {
+    const bots = this.storage.players.filter((p) => p.isBot && p.connected)
+    bots.forEach((bot, i) => {
+      const delay = 1400 + Math.random() * 1800 + i * 400
+      setTimeout(() => {
+        this.botLockIn(bot.userId).catch(() => {})
+      }, delay)
+    })
+  }
+
+  private async botLockIn(botId: string) {
+    const bot = this.storage.players.find((p) => p.userId === botId)
+    if (!bot || !bot.isBot || bot.locked) return
+    if (this.storage.phase !== 'statement_revealed') return
+    const options = this.storage.categoryOptions
+    if (!options.length) return
+
+    const correct = this.storage.correctCategoryId
+    const seer = this.storage.players.find((p) => p.role === 'seer' && p.pick)
+    let pick: string
+    let decision: Decision = 'solo'
+
+    if (bot.role === 'seer') {
+      pick = correct && Math.random() < 0.85 ? correct : options[Math.floor(Math.random() * options.length)].id
+    } else if (seer?.pick && seer.userId !== bot.userId && Math.random() < 0.55) {
+      pick = seer.pick
+      decision = 'follow'
+      bot.trustedSeerId = seer.userId
+    } else {
+      pick = correct && Math.random() < 0.45 ? correct : options[Math.floor(Math.random() * options.length)].id
+    }
+
+    bot.locked = true
+    bot.pick = pick
+    bot.decision = decision
+
+    if (bot.role === 'seer') {
+      this.broadcast({ type: 'seer:pick_revealed', userId: bot.userId, pick })
+    }
+    this.broadcast({ type: 'player:locked', userId: bot.userId })
+
+    const connected = this.storage.players.filter((p) => p.connected)
+    if (connected.length > 0 && connected.every((p) => p.locked)) {
+      await this.doReveal()
+      return
+    }
     await this.persist()
   }
 
@@ -726,6 +807,7 @@ export class RoomState extends DurableObject {
       ).run()
 
       for (const p of this.storage.players) {
+        if (p.isBot) continue
         if (!p.connected && p.pick === undefined && tokensAwarded[p.userId] === undefined) continue
         const decisionMap: Record<string, string> = { follow: 'followed_seer', solo: 'went_solo' }
         await db.prepare(
@@ -737,6 +819,7 @@ export class RoomState extends DurableObject {
       }
 
       for (const p of this.storage.players) {
+        if (p.isBot) continue
         if (!p.connected && p.tokens === 0 && p.pick === undefined) continue
         await db.prepare('UPDATE room_players SET total_tokens = ? WHERE room_id = ? AND user_id = ?')
           .bind(p.tokens, this.storage.roomId, p.userId).run()
@@ -867,6 +950,7 @@ export class RoomState extends DurableObject {
         role: p.role,
         locked: p.locked,
         tokens: p.tokens,
+        isBot: !!p.isBot,
         pick: pickVisibleFor(p) ? p.pick : undefined,
         decision: afterReveal ? p.decision : undefined,
         trustedSeerId: afterReveal ? p.trustedSeerId : undefined,

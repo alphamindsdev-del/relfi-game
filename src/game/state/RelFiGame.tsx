@@ -141,10 +141,10 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
 
       <header className="fixed inset-x-0 top-0 z-40">
         {/* soft scrim so scrolling content never collides with the logo */}
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-background/90 via-background/50 to-transparent"
-          aria-hidden="true"
-        />
+                  <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white via-white/80 to-transparent"
+            aria-hidden="true"
+          />
         <div className="relative mx-auto flex h-[3.75rem] max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <Link
             to="/"
@@ -154,19 +154,18 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
               sfx.click();
             }}
           >
-            <span className="relative grid h-8 w-8 place-items-center rounded-xl border border-primary/40 bg-primary/15">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span className="absolute inset-0 rounded-xl bg-primary/20 blur-md opacity-60 group-hover:opacity-100 transition-opacity" />
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-white">
+              <Sparkles className="h-4 w-4" strokeWidth={2.5} />
             </span>
-            <span className="font-display text-sm font-bold uppercase tracking-[0.32em] text-foreground/90">
-              Rel<span className="text-primary">·</span>Fi
+            <span className="font-display text-base font-extrabold uppercase tracking-[0.12em] text-foreground">
+              REL<span className="text-primary">·</span>FI
             </span>
             {inGame && (
               <span className="ml-1 hidden items-center gap-2 sm:flex">
                 <span className="h-1 w-1 rounded-full bg-white/25" />
                 <span className="eyebrow">{PHASE_LABEL[phase] ?? phase}</span>
                 {phase !== "lobby" && phase !== "final" && (
-                  <span className="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  <span className="rounded-full border-2 border-[#e5e5e5] px-2 py-0.5 text-[10px] font-extrabold text-muted-foreground">
                     R{roundIndex + 1}
                   </span>
                 )}

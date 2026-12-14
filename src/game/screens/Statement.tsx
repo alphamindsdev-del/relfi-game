@@ -244,7 +244,7 @@ export function Statement() {
 
           {/* Seer: clue + own pick */}
           {isSeer && (
-            <div className="flex flex-1 flex-col justify-start gap-4 md:justify-center">
+            <div className="flex flex-1 flex-col justify-start gap-4">
               <div>
                 <div className="eyebrow mb-2">Your mapping</div>
                 <CategoryGrid
@@ -331,7 +331,7 @@ export function Statement() {
 
           {/* Solo picker */}
           {isSolo && (
-            <div className="flex flex-1 flex-col justify-start gap-4 md:justify-center">
+            <div className="flex flex-1 flex-col justify-start gap-4">
               <div>
                 <div className="eyebrow mb-2">Your mapping</div>
                 <CategoryGrid
@@ -434,9 +434,9 @@ export function Statement() {
 
 function RolePill({ role }: { role: Role }) {
   const meta = {
-    seer: { label: "Seer", Icon: Eye, color: "#A2C22E" },
-    skeptic: { label: "Skeptic", Icon: Shield, color: "#F59E0B" },
-    solo: { label: "Solo", Icon: User, color: "#22D3EE" },
+    seer: { label: "Seer", Icon: Eye, color: "#58CC02" },
+    skeptic: { label: "Skeptic", Icon: Shield, color: "#FF9600" },
+    solo: { label: "Solo", Icon: User, color: "#1CB0F6" },
   }[role];
   return (
     <span
@@ -461,39 +461,30 @@ function CategoryGrid({
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
+    <div className="grid grid-cols-2 gap-2">
       {categories.map((c) => {
         const selected = selectedId === c.id;
         return (
           <motion.button
             key={c.id}
-            whileTap={disabled ? undefined : { scale: 0.985 }}
+            whileTap={disabled ? undefined : { scale: 0.98 }}
             disabled={disabled}
             onClick={() => onPick(c.id)}
             title={c.definition}
-            className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all ${
-              selected ? "text-white" : "border-white/8 bg-white/[0.02] hover:border-white/16"
-            } ${disabled && !selected ? "opacity-50" : ""}`}
-            style={
+            className={`flex items-center gap-2 rounded-2xl border-2 px-2.5 py-2.5 text-left transition-colors ${
               selected
-                ? {
-                    borderColor: c.color,
-                    background: `linear-gradient(135deg, ${c.color}, color-mix(in oklab, ${c.color} 62%, black))`,
-                    boxShadow: `0 10px 30px -14px ${c.color}`,
-                  }
-                : undefined
-            }
+                ? "border-[#58cc02] bg-[#f2fbe8]"
+                : "border-[#e5e5e5] bg-white hover:bg-[#f7f7f7]"
+            } ${disabled && !selected ? "opacity-50" : ""}`}
           >
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[10px] font-bold"
-              style={{
-                background: selected ? "rgba(255,255,255,0.18)" : `${c.color}1f`,
-                color: selected ? "#fff" : c.color,
-              }}
+            <span
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold"
+              style={{ background: `${c.color}1f`, color: c.color }}
             >
               {c.shortCode || c.name.slice(0, 1)}
             </span>
-            <span className="min-w-0 flex-1 text-[12px] font-semibold leading-tight sm:text-[13px]">{c.name}</span>
-            {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+            <span className="min-w-0 flex-1 text-[12px] font-bold leading-tight sm:text-[13px]">{c.name}</span>
+            {selected && <Check className="h-4 w-4 shrink-0 text-[#58cc02]" strokeWidth={3} />}
           </motion.button>
         );
       })}

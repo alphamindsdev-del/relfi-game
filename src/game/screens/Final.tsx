@@ -15,7 +15,7 @@ function Confetti({ count = 56 }: { count?: number }) {
         id: i,
         x: Math.random() * 100,
         delay: Math.random() * 2.4,
-        color: ["#A2C22E", "#F59E0B", "#22D3EE", "#EC4899", "#84CC16"][i % 5],
+        color: ["#58CC02", "#FFC800", "#1CB0F6", "#CE82FF", "#FF9600"][i % 5],
         size: 4 + Math.random() * 6,
         dur: 3.4 + Math.random() * 3,
       })),
@@ -115,7 +115,7 @@ export function Final() {
 
       <div className="relative z-10 mt-3 grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="flex min-h-0 flex-col gap-3">
-          <div className="panel flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
+          <div className="panel flex min-h-0 flex-1 items-end justify-center overflow-hidden px-4 pb-5 pt-4">
             <Podium players={players} />
           </div>
 

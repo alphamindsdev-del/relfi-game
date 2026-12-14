@@ -186,6 +186,7 @@ export type WsClientEvent =
   | { type: 'host:advance_round' }
   | { type: 'host:force_reveal' }
   | { type: 'host:end_game' }
+  | { type: 'host:add_bot' }
   | { type: 'player:lock_answer'; category_id: string; decision?: 'follow' | 'solo'; trusted_seer_id?: string }
 
 export type RoundPlayerAnswer = {
@@ -218,6 +219,7 @@ export type WsPlayer = {
   decision?: 'follow' | 'solo'
   trustedSeerId?: string
   tokens: number
+  isBot?: boolean
 }
 
 // ===== Frontend Display Types =====

@@ -15,8 +15,8 @@ export function TokenCounter({ value, size = "md" }: { value: number; size?: "sm
     lg: "text-2xl gap-2 px-4 py-2 font-display",
   }[size];
   return (
-    <div className={`inline-flex items-center rounded-full bg-[color-mix(in_oklab,var(--primary)_18%,transparent)] font-semibold tabular-nums ${sizes}`}>
-      <Coins className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} style={{ color: "var(--primary-glow)" }} />
+    <div className={`inline-flex items-center rounded-full bg-[#fff4cc] font-extrabold tabular-nums text-[#8a6a00] ${sizes}`}>
+      <Coins className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} style={{ color: "#FFC800" }} strokeWidth={2.5} />
       <motion.span>{rounded}</motion.span>
     </div>
   );

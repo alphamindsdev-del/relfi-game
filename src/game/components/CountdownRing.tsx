@@ -70,7 +70,7 @@ export function CountdownRing({
       aria-live={critical ? "assertive" : "off"}
     >
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="fill-none stroke-white/10" />
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="fill-none" style={{ stroke: "#e5e5e5" }} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -82,13 +82,12 @@ export function CountdownRing({
             stroke: color,
             strokeDasharray: circumference,
             strokeDashoffset: offset,
-            filter: `drop-shadow(0 0 ${critical ? 16 : 8}px ${color})`,
           }}
         />
       </svg>
       <div className="pointer-events-none absolute inset-0 grid place-items-center">
         <span
-          className="font-mono font-bold tabular-nums"
+          className="font-display font-extrabold tabular-nums"
           style={{ fontSize: size * 0.28, color }}
         >
           {Math.ceil(remaining)}

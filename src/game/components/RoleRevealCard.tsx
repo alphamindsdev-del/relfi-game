@@ -6,19 +6,19 @@ const roleMeta: Record<Role, { title: string; blurb: string; color: string; Icon
   seer: {
     title: "Seer",
     blurb: "You hold the clue.",
-    color: "#A2C22E",
+    color: "#58CC02",
     Icon: Eye,
   },
   skeptic: {
     title: "Skeptic",
     blurb: "Follow the Seer, or trust yourself.",
-    color: "#F59E0B",
+    color: "#FF9600",
     Icon: Shield,
   },
   solo: {
     title: "Solo",
     blurb: "Read the statement. Trust your gut.",
-    color: "#22D3EE",
+    color: "#1CB0F6",
     Icon: User,
   },
 };
@@ -31,29 +31,22 @@ export function RoleRevealCard({ role }: { role: Role }) {
       animate={{ rotateY: 0, opacity: 1 }}
       transition={{ duration: 0.9, ease: [0.2, 0.9, 0.3, 1] }}
       style={{ transformStyle: "preserve-3d" }}
-      className="relative w-full max-w-md overflow-hidden rounded-3xl border p-10 text-center bg-card-elevated shadow-elevated"
+      className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-[#e5e5e5] bg-white p-9 text-center"
     >
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `radial-gradient(circle at 50% 0%, ${m.color}33, transparent 60%)`,
-        }}
-      />
       <div className="relative">
         <div
-          className="mx-auto grid h-20 w-20 place-items-center rounded-full"
-          style={{
-            background: `linear-gradient(135deg, ${m.color}, color-mix(in oklab, ${m.color} 60%, black))`,
-            boxShadow: `0 20px 40px -12px ${m.color}`,
-          }}
+          className="mx-auto grid h-20 w-20 place-items-center rounded-3xl"
+          style={{ background: m.color }}
         >
-          <m.Icon className="h-10 w-10 text-white" />
+          <m.Icon className="h-10 w-10 text-white" strokeWidth={2.5} />
         </div>
-        <div className="mt-4 text-xs uppercase tracking-[0.3em] text-muted-foreground">This round you are the</div>
-        <h2 className="mt-1 font-display text-5xl font-bold" style={{ color: m.color }}>
+        <div className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#afafaf]">
+          This round you are
+        </div>
+        <h2 className="mt-1 font-display text-5xl font-extrabold" style={{ color: m.color }}>
           {m.title}
         </h2>
-        <p className="mt-4 text-sm text-muted-foreground">{m.blurb}</p>
+        <p className="mt-3 text-sm font-semibold text-muted-foreground">{m.blurb}</p>
       </div>
     </motion.div>
   );

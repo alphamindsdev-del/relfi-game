@@ -4,14 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Rel-Fi premium dark theme — scoped tokens so the game can be embedded
-   without leaking to a host app. Global :root keeps shadcn happy at the
-   app level; .relfi-root re-declares the same tokens with the game palette
-   and is what host apps opt into. */
+/* REL·FI — a bright, minimal, game-like theme.
+   White canvas, one confident green, chunky rounded controls with a solid
+   bottom edge. Nothing decorative competes with the statement on screen. */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
@@ -37,86 +36,66 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Nunito", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", monospace;
 }
 
 :root,
 .relfi-root {
-  --radius: 0.875rem;
+  --radius: 1rem;
 
-  /* AlphaMinds Commons palette: deep teal stage, mint-green accent */
-  --background: #0f1923;
-  --foreground: #f0f8f9;
-  --card: #162531;
-  --card-foreground: #f0f8f9;
-  --popover: #142430;
-  --popover-foreground: #f0f8f9;
+  --background: #ffffff;
+  --foreground: #3c3c3c;
+  --card: #ffffff;
+  --card-foreground: #3c3c3c;
+  --popover: #ffffff;
+  --popover-foreground: #3c3c3c;
 
-  /* commons mint green (same accent as AlphaMinds Commons) */
-  --primary: #A2C22E;
-  --primary-foreground: #0f1923;
-  --primary-glow: #CBE96A;
+  --primary: #58cc02;
+  --primary-foreground: #ffffff;
+  --primary-glow: #89e219;
+  --primary-edge: #46a302;
 
-  --secondary: #1e3040;
-  --secondary-foreground: #f0f8f9;
-  --muted: #1b2b39;
-  --muted-foreground: #8baab0;
-  --accent: #A2C22E;
-  --accent-foreground: #0f1923;
-  --destructive: #ef4444;
-  --destructive-foreground: #f0f8f9;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --border: #2a4050b3;
-  --input: #2a4050b3;
-  --ring: #A2C22E;
+  --secondary: #1cb0f6;
+  --secondary-foreground: #ffffff;
+  --muted: #f7f7f7;
+  --muted-foreground: #777777;
+  --accent: #1cb0f6;
+  --accent-foreground: #ffffff;
+  --destructive: #ff4b4b;
+  --destructive-foreground: #ffffff;
+  --success: #58cc02;
+  --warning: #ffc800;
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --ring: #58cc02;
 
-  /* premium gradients + shadows */
-  --gradient-hero: radial-gradient(
-      circle at 20% 10%,
-      color-mix(in oklab, var(--primary) 18%, transparent),
-      transparent 55%
-    ),
-    radial-gradient(
-      circle at 85% 90%,
-      color-mix(in oklab, #4C6B24 20%, transparent),
-      transparent 55%
-    ),
-    linear-gradient(180deg, #0c1620, #091018);
-  --gradient-card: linear-gradient(
-    145deg,
-    color-mix(in oklab, var(--card) 96%, transparent),
-    color-mix(in oklab, var(--card) 80%, transparent)
-  );
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
-  --shadow-elevated: 0 30px 80px -30px color-mix(in oklab, var(--primary) 40%, transparent),
-    0 10px 30px -15px oklch(0 0 0 / 60%);
-  --shadow-card: 0 10px 30px -15px oklch(0 0 0 / 55%),
-    inset 0 1px 0 color-mix(in oklab, white 6%, transparent);
-  --shadow-lock: 0 0 0 4px color-mix(in oklab, var(--primary) 30%, transparent),
-    0 20px 50px -10px color-mix(in oklab, var(--primary) 50%, transparent);
+  --gradient-hero: #ffffff;
+  --gradient-card: #ffffff;
+  --gradient-primary: #58cc02;
+  --shadow-elevated: 0 2px 0 #e5e5e5;
+  --shadow-card: 0 2px 0 #f0f0f0;
+  --shadow-lock: 0 4px 0 var(--primary-edge);
 
   --transition-snap: cubic-bezier(0.2, 0.9, 0.3, 1.4);
   --transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* body/root fallback tokens (still dark) */
 :root {
-  --sidebar: var(--card);
+  --sidebar: #ffffff;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-accent: var(--muted);
+  --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --chart-1: var(--primary);
-  --chart-2: #22d3ee;
-  --chart-3: oklch(0.75 0.17 75);
-  --chart-4: oklch(0.7 0.2 340);
-  --chart-5: oklch(0.75 0.18 155);
+  --chart-1: #58cc02;
+  --chart-2: #1cb0f6;
+  --chart-3: #ffc800;
+  --chart-4: #ce82ff;
+  --chart-5: #ff9600;
 }
 
 @layer base {
@@ -125,9 +104,10 @@
   }
   html,
   body {
-    background: var(--gradient-hero);
+    background: var(--background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -137,10 +117,18 @@
   }
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    letter-spacing: -0.015em;
   }
-  .font-mono {
-    font-family: var(--font-mono);
+  h1,
+  h2,
+  h3 {
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: #d7ffb8;
+    color: #3c3c3c;
   }
 }
 
@@ -148,115 +136,44 @@
   background: var(--gradient-hero);
 }
 @utility bg-card-elevated {
-  background: var(--gradient-card);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(14px);
+  background: #ffffff;
+  border: 2px solid var(--border);
 }
 @utility bg-primary-gradient {
-  background: var(--gradient-primary);
+  background: var(--primary);
+  box-shadow: 0 4px 0 var(--primary-edge);
 }
 @utility shadow-elevated {
-  box-shadow: var(--shadow-elevated);
+  box-shadow: 0 2px 0 #e5e5e5;
 }
 @utility shadow-lock {
-  box-shadow: var(--shadow-lock);
+  box-shadow: 0 4px 0 var(--primary-edge);
 }
 @utility glass-panel {
-  background: color-mix(in oklab, var(--card) 65%, transparent);
-  backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid color-mix(in oklab, white 8%, transparent);
+  background: #ffffff;
+  border: 2px solid var(--border);
+}
+@utility text-shimmer {
+  color: var(--primary);
 }
 
 @keyframes relfi-pulse {
   0%,
   100% {
-    opacity: 0.6;
-    transform: scale(1);
+    opacity: 0.55;
   }
   50% {
     opacity: 1;
-    transform: scale(1.05);
   }
 }
 @utility animate-heartbeat {
-  animation: relfi-pulse 1.2s ease-in-out infinite;
-}
-
-@layer components {
-  /* One shared premium surface: hairline gradient border, inner highlight,
-     glassy fill. Used by every screen so the game reads as one product. */
-  .panel {
-    position: relative;
-    border-radius: 1.5rem;
-    background: linear-gradient(
-      160deg,
-      color-mix(in oklab, var(--card) 92%, transparent),
-      color-mix(in oklab, var(--card) 68%, transparent)
-    );
-    box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px) saturate(130%);
-    border: 1px solid color-mix(in oklab, white 9%, transparent);
-  }
-  .panel::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      140deg,
-      color-mix(in oklab, white 22%, transparent),
-      transparent 38%,
-      transparent 62%,
-      color-mix(in oklab, var(--primary) 30%, transparent)
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-  .panel-flat {
-    border-radius: 1.25rem;
-    background: color-mix(in oklab, var(--card) 72%, transparent);
-    border: 1px solid color-mix(in oklab, white 7%, transparent);
-  }
-  .eyebrow {
-    font-size: 0.6875rem;
-    line-height: 1;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    color: var(--muted-foreground);
-  }
-  .hairline {
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, white 16%, transparent),
-      transparent
-    );
-  }
-  .glow-ring {
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent),
-      0 18px 50px -18px color-mix(in oklab, var(--primary) 65%, transparent);
-  }
-}
-
-::selection {
-  background: color-mix(in oklab, var(--primary) 40%, transparent);
-  color: var(--foreground);
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent;
+  animation: relfi-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes relfi-rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -264,27 +181,131 @@
   }
 }
 @utility animate-rise {
-  animation: relfi-rise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: relfi-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
-@keyframes relfi-shimmer {
-  0% {
-    background-position: -200% 0;
+@layer components {
+  /* One card language: white, 2px hairline, generous radius. */
+  .panel {
+    position: relative;
+    border-radius: 1.25rem;
+    background: #ffffff;
+    border: 2px solid var(--border);
+    box-shadow: none;
   }
-  100% {
-    background-position: 200% 0;
+  .panel-flat {
+    border-radius: 1rem;
+    background: #f7f7f7;
+    border: 2px solid transparent;
+  }
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 800;
+    color: #afafaf;
+  }
+  .hairline {
+    height: 2px;
+    background: var(--border);
+    border-radius: 999px;
+  }
+  .glow-ring {
+    box-shadow: 0 0 0 3px #d7ffb8;
   }
 }
-@utility text-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--foreground) 0%,
-    var(--primary-glow) 50%,
-    var(--foreground) 100%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: relfi-shimmer 3s linear infinite;
+
+/* Press feel: the solid bottom edge gives way as the control goes down. */
+button.bg-primary-gradient,
+button.shadow-lock,
+a.bg-primary-gradient {
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 120ms ease;
+}
+button.bg-primary-gradient:active:not(:disabled),
+button.shadow-lock:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--primary-edge);
+}
+
+/* Light theme compatibility for the translucent dark styling still used in
+   a few deeper screens: hairlines stay visible, fills stay crisp. */
+@layer utilities {
+  .border-white\/8,
+  .border-white\/10,
+  .border-white\/12,
+  .border-white\/15,
+  .border-white\/16,
+  .border-white\/20,
+  .border-white\/25,
+  .border-white\/35 {
+    border-color: #e5e5e5 !important;
+  }
+  .bg-white\/\[0\.02\],
+  .bg-white\/\[0\.03\],
+  .bg-white\/\[0\.04\],
+  .bg-white\/\[0\.05\] {
+    background-color: #f7f7f7 !important;
+  }
+  .bg-white\/\[0\.06\],
+  .bg-white\/\[0\.07\] {
+    background-color: #f2f8ec !important;
+  }
+  .text-white\/15,
+  .text-white\/20,
+  .text-white\/25 {
+    color: #afafaf !important;
+  }
+  .bg-background\/40,
+  .bg-background\/50,
+  .bg-background\/60,
+  .bg-background\/80 {
+    background-color: rgba(255, 255, 255, 0.92) !important;
+  }
+  .border-primary\/20,
+  .border-primary\/25,
+  .border-primary\/30,
+  .border-primary\/35,
+  .border-primary\/40 {
+    border-color: #b8e986 !important;
+  }
+  .bg-primary\/\[0\.06\],
+  .bg-primary\/\[0\.07\],
+  .bg-primary\/10 {
+    background-color: #f2fbe8 !important;
+  }
+  .bg-primary\/15,
+  .bg-primary\/20 {
+    background-color: #e6f8d3 !important;
+  }
+  .bg-primary\/5 {
+    background-color: #f7fdf1 !important;
+  }
+  .text-primary\/90,
+  .text-primary\/50 {
+    color: var(--primary) !important;
+  }
+  /* Old mint tokens, remapped to the new green language. */
+  .bg-\[oklch\(0\.75_0\.18_155\)\] {
+    background-color: #58cc02 !important;
+  }
+  .bg-\[oklch\(0\.75_0\.18_155\)\]\/20 {
+    background-color: #eafbd9 !important;
+  }
+  .bg-\[oklch\(0\.75_0\.18_155\)\]\/10 {
+    background-color: #eefbd9 !important;
+  }
+  .border-\[oklch\(0\.75_0\.18_155\)\]\/35 {
+    border-color: #b8e986 !important;
+  }
+  .text-\[oklch\(0\.85_0\.14_155\)\],
+  .text-\[oklch\(0\.78_0\.16_155\)\],
+  .text-\[oklch\(0\.8_0\.18_155\)\] {
+    color: #3f8a00 !important;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d8d8d8 transparent;
 }

@@ -24,19 +24,16 @@ export function LockInButton({
       }}
       disabled={disabled || locked}
       className={cn(
-        "group relative inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-base font-display font-bold uppercase tracking-widest transition-all sm:gap-3 sm:px-10 sm:py-5 sm:text-lg",
+        "inline-flex w-full items-center justify-center gap-2.5 rounded-2xl px-8 py-3.5 font-display text-base font-extrabold uppercase tracking-[0.06em] transition-all sm:py-4",
         locked
-          ? "bg-[oklch(0.75_0.18_155)] text-black shadow-lock cursor-default"
+          ? "bg-[#eafbd9] text-[#3f8a00] cursor-default"
           : disabled
-          ? "bg-muted text-muted-foreground cursor-not-allowed"
-          : "bg-primary-gradient text-primary-foreground shadow-lock hover:brightness-110"
+          ? "bg-[#e5e5e5] text-[#afafaf] cursor-not-allowed"
+          : "bg-primary-gradient text-primary-foreground"
       )}
     >
-      {locked ? <Check className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+      {locked ? <Check className="h-5 w-5" strokeWidth={3} /> : <Lock className="h-5 w-5" strokeWidth={2.5} />}
       {locked ? "Mapped" : "Map it"}
-      {!locked && !disabled && (
-        <span className="pointer-events-none absolute inset-0 rounded-full opacity-0 transition-opacity group-hover:opacity-100" style={{ boxShadow: "0 0 40px var(--primary)" }} />
-      )}
     </motion.button>
   );
 }

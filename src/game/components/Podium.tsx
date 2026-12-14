@@ -27,7 +27,7 @@ export function Podium({ players }: { players: Player[] }) {
             <div className="relative">
               <Avatar name={p.name} hue={p.avatarHue} size={rank === 1 ? 60 : 46} />
               {rank === 1 && (
-                <Crown className="absolute -top-5 left-1/2 h-6 w-6 -translate-x-1/2" style={{ color: "#F59E0B" }} />
+                <Crown className="absolute -top-5 left-1/2 h-6 w-6 -translate-x-1/2" style={{ color: "#FFC800" }} fill="#FFC800" />
               )}
               {rank === 2 && <Medal className="absolute -top-3 -right-2 h-5 w-5 text-slate-300" />}
               {rank === 3 && <Medal className="absolute -top-3 -right-2 h-5 w-5" style={{ color: "#CD7F32" }} />}
@@ -37,17 +37,17 @@ export function Podium({ players }: { players: Player[] }) {
               <TokenCounter value={p.tokens} size="sm" />
             </div>
             <div
-              className="w-full rounded-t-2xl border border-b-0"
+              className="w-full rounded-t-2xl"
               style={{
                 height: heightFor(rank),
-                background:
-                  rank === 1
-                    ? "linear-gradient(180deg, var(--primary), color-mix(in oklab, var(--primary) 60%, black))"
-                    : "linear-gradient(180deg, var(--card), color-mix(in oklab, var(--card) 60%, black))",
-                boxShadow: rank === 1 ? "var(--shadow-elevated)" : "var(--shadow-card)",
+                background: rank === 1 ? "#58cc02" : "#f7f7f7",
+                borderTop: rank === 1 ? "none" : "2px solid #e5e5e5",
               }}
             >
-              <div className="grid h-full place-items-center font-display text-3xl font-black text-white/60">
+              <div
+                className="grid h-full place-items-center font-display text-3xl font-extrabold"
+                style={{ color: rank === 1 ? "#ffffff" : "#c9c9c9" }}
+              >
                 {rank}
               </div>
             </div>
