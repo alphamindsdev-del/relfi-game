@@ -83,14 +83,13 @@ export function Lobby() {
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-4 pb-24 pt-[4rem] md:h-[100dvh] md:px-6 md:pb-2">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="eyebrow flex items-center gap-2">
-            <span className={`inline-flex h-1.5 w-1.5 rounded-full ${connected ? "bg-[oklch(0.75_0.18_155)]" : "bg-[var(--warning)]"}`} />
-            Waiting room
-          </div>
-          <h1 className="mt-1 font-display text-3xl font-black tracking-tight md:text-4xl">
+          <h1 className="font-display text-3xl font-black tracking-tight md:text-4xl">
             Get everyone in
           </h1>
-
+          <div className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+            <span className={`inline-flex h-1.5 w-1.5 rounded-full ${connected ? "bg-[#58cc02]" : "bg-[var(--warning)]"}`} />
+            {connected ? "Room is open. Share the code." : "Connecting to the room…"}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

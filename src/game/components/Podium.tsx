@@ -22,7 +22,7 @@ export function Podium({ players }: { players: Player[] }) {
             initial={{ y: 60, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 + i * 0.15, duration: 0.7, ease: [0.2, 0.9, 0.3, 1] }}
-            className="flex w-24 flex-col items-center gap-2 md:w-32"
+            className="flex w-[5.5rem] flex-col items-center gap-2 sm:w-24 md:w-32"
           >
             <div className="relative">
               <Avatar name={p.name} hue={p.avatarHue} size={rank === 1 ? 60 : 46} />
@@ -33,7 +33,9 @@ export function Podium({ players }: { players: Player[] }) {
               {rank === 3 && <Medal className="absolute -top-3 -right-2 h-5 w-5" style={{ color: "#CD7F32" }} />}
             </div>
             <div className="max-w-full text-center">
-              <div className="truncate font-display text-sm font-bold sm:text-base">{p.name}</div>
+              <div className="line-clamp-2 break-words font-display text-xs font-bold sm:text-sm md:text-base">
+                {p.name}
+              </div>
               <TokenCounter value={p.tokens} size="sm" />
             </div>
             <div

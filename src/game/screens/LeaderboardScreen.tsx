@@ -53,7 +53,7 @@ export function LeaderboardScreen() {
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-start gap-2 pt-2 md:justify-center md:pt-0">
       <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="w-full shrink-0 text-center">
         <div className="eyebrow text-primary">
           After round {roundNumber}
