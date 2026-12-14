@@ -191,19 +191,19 @@ function BroadcastPage() {
 
   return (
     <div className="relfi-root min-h-screen bg-hero">
-      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-8 py-6">
-        <header className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
-          <div className="flex items-center gap-3">
-            <Eye className="h-5 w-5 text-primary" />
-            <span className="font-display text-lg font-bold">REL·FI Broadcast</span>
+      <div className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-5 sm:px-8 sm:py-6">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4 sm:flex-nowrap">
+          <div className="flex shrink-0 items-center gap-3">
+            <Eye className="h-5 w-5 shrink-0 text-primary" />
+            <span className="whitespace-nowrap font-display text-lg font-bold">REL·FI Broadcast</span>
             <span className="rounded-full bg-primary/20 px-3 py-0.5 text-xs font-semibold text-primary">
               {code}
             </span>
           </div>
-          <div className="flex items-center gap-4 text-sm text-muted-foreground">
-            <Users className="h-4 w-4" />
-            <span>{state.players.length} watching</span>
-            <span className="rounded-full bg-card px-3 py-1 text-xs font-semibold uppercase">
+          <div className="flex shrink-0 items-center gap-4 text-sm text-muted-foreground">
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="whitespace-nowrap">{state.players.length} players</span>
+            <span className="whitespace-nowrap rounded-full bg-card px-3 py-1 text-xs font-semibold uppercase">
               {state.phase}
             </span>
           </div>
@@ -234,9 +234,11 @@ function BroadcastPage() {
         )}
 
         {state.phase === 'statement' && (
-          <div className="flex flex-1 flex-col items-center gap-8">
+          <div className="flex flex-1 flex-col items-center justify-center gap-8">
             <div className="w-full max-w-2xl rounded-2xl border bg-card-elevated p-8 text-center">
-              <div className="text-xs uppercase tracking-[0.2em] text-primary mb-3">Statement</div>
+              <div className="text-xs uppercase tracking-[0.2em] text-primary mb-3">
+                {state.seerPick ? "The Seer has picked" : "Statement"}
+              </div>
               {state.statementImageUrl ? (
                 <img src={state.statementImageUrl} alt="Statement" className="mx-auto max-h-[55vh] w-auto max-w-full rounded-2xl object-contain" />
               ) : (
@@ -268,14 +270,14 @@ function BroadcastPage() {
         )}
 
         {state.phase === 'reveal' && state.revealData && (
-          <div className="flex flex-1 flex-col items-center gap-6">
+          <div className="flex flex-1 flex-col items-center justify-center gap-6">
             <div className="text-xs uppercase tracking-[0.4em] text-primary">The Answer</div>
             <RevealContent revealData={state.revealData} players={state.players} />
           </div>
         )}
 
         {(state.phase === 'leaderboard' || state.phase === 'final') && (
-          <div className="flex flex-1 flex-col items-center gap-6">
+          <div className="flex flex-1 flex-col items-center justify-center gap-6">
             <Trophy className="h-10 w-10 text-primary" />
             <h2 className="font-display text-4xl font-black">
               {state.phase === 'final' ? 'Final Standings' : 'Standings'}
@@ -308,13 +310,16 @@ function RevealContent({ revealData, players }: { revealData: any; players: Play
   const correctCat = {
     id: revealData.correctCategoryId,
     name: revealData.correctCategoryName || 'Correct',
-    color: '#A2C22E',
+    color: '#58CC02',
     icon: 'Circle',
     definition: '',
   }
 
   return (
     <div className="w-full max-w-lg space-y-3">
+      <div className="mb-5 text-center">
+        <CategoryChip category={correctCat} selected />
+      </div>
       {revealData.perPlayerAnswers?.map((a: any, i: number) => {
         const player = players.find((p) => p.id === a.userId)
         const right = a.isCorrect

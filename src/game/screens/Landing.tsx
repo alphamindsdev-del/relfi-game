@@ -256,19 +256,12 @@ export function Landing() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#f2fbe8] px-3 py-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary" />
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#3f8a00]">
-                Live party game
-              </span>
-            </div>
-
-            <h1 className="mt-4 max-w-md font-display text-[2.5rem] leading-[1.05] sm:text-[3rem] lg:max-w-lg lg:text-[3.5rem]">
+            <h1 className="max-w-md font-display text-[2.5rem] leading-[1.05] sm:text-[3rem] lg:max-w-lg lg:text-[3.5rem]">
               Read the room.
               <span className="block text-primary">Spot the Seer.</span>
             </h1>
 
-            <p className="mt-4 max-w-sm text-base font-semibold leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="mt-5 max-w-sm text-base font-semibold leading-relaxed text-muted-foreground sm:text-lg">
               One clue. One bluff. Lock your answer and take the tokens.
             </p>
           </motion.div>

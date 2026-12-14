@@ -80,7 +80,7 @@ export function Lobby() {
         : "Start the game";
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] md:h-[100dvh] w-full max-w-6xl flex-col px-4 pb-2 pt-[4rem] md:px-6">
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-4 pb-24 pt-[4rem] md:h-[100dvh] md:px-6 md:pb-2">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <div className="eyebrow flex items-center gap-2">
@@ -205,7 +205,7 @@ export function Lobby() {
           </span>
         </div>
 
-        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 content-center gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
           {players.map((p, i) => {
             const isYou = !!user && p.id === user.id;
             const isHostPlayer = p.id === hostUserId;
@@ -261,8 +261,8 @@ export function Lobby() {
 
       <BroadcastLink roomCode={roomCode} />
 
-      <div className="mt-3 shrink-0 border-t border-white/8 bg-background/40 pt-3">
-        <div className="flex items-center gap-2.5">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-[#e5e5e5] bg-white px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-3 md:static md:z-auto md:mt-3 md:shrink-0 md:border-t-0 md:px-0 md:pb-0 md:pt-0">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-2.5">
           <button
             onClick={() => {
               sfx.select();

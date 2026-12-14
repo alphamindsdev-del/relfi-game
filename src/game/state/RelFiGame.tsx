@@ -201,9 +201,9 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
       <AnimatePresence mode="wait">
         <motion.div
           key={phase}
-          initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: -10, filter: "blur(6px)" }}
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.4, ease: [0.2, 0.9, 0.3, 1] }}
           className="relative"
         >
