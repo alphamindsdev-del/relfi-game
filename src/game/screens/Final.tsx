@@ -1,41 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { Crown, Home, Loader2, RotateCcw, Trophy } from "lucide-react";
+import { Confetti } from "../components/Confetti";
 import { Podium } from "../components/Podium";
 import { Leaderboard } from "../components/Leaderboard";
 import { useGame } from "../state/store";
 import { useAuth } from "../state/auth-store";
 import { sfx } from "../audio/sound";
-
-function Confetti({ count = 56 }: { count?: number }) {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: count }, (_, i) => ({
-        id: i,
-        x: Math.random() * 100,
-        delay: Math.random() * 2.4,
-        color: ["#E5232E", "#1FC8DC", "#FFD400", "#101012", "#FFFFFF"][i % 5],
-        size: 4 + Math.random() * 6,
-        dur: 3.4 + Math.random() * 3,
-      })),
-    [count]
-  );
-  return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-      {pieces.map((p) => (
-        <motion.span
-          key={p.id}
-          initial={{ y: -24, opacity: 0, rotate: 0 }}
-          animate={{ y: "108vh", opacity: [0, 1, 1, 0], rotate: 720 }}
-          transition={{ duration: p.dur, delay: p.delay, repeat: Infinity, ease: "linear" }}
-          className="absolute rounded-sm"
-          style={{ left: `${p.x}%`, width: p.size, height: p.size * 1.6, background: p.color }}
-        />
-      ))}
-    </div>
-  );
-}
 
 export function Final() {
   const players = useGame((s) => s.players);

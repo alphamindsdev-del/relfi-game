@@ -9,7 +9,6 @@ import { AdminTools } from "../components/AdminTools";
 import { Avatar } from "../components/Avatar";
 import { Landing } from "../screens/Landing";
 import { Lobby } from "../screens/Lobby";
-import { RoleReveal } from "../screens/RoleReveal";
 import { Statement } from "../screens/Statement";
 import { Reveal } from "../screens/Reveal";
 import { LeaderboardScreen } from "../screens/LeaderboardScreen";
@@ -19,7 +18,14 @@ import { useAuth } from "./auth-store";
 import { useUi } from "./ui-store";
 import { relfiSocket } from "../lib/ws";
 import { sfx, unlockAudio } from "../audio/sound";
-import { setIntensity, setMood, startMusic, stopMusic, type Mood } from "../audio/music";
+import {
+  ensureMusicPlaying,
+  setIntensity,
+  setMood,
+  startMusic,
+  stopMusic,
+  type Mood,
+} from "../audio/music";
 import { cn } from "@/game/lib/utils";
 
 export type RelFiGameProps = {
@@ -31,7 +37,6 @@ export type RelFiGameProps = {
 const PHASE_MOOD: Record<string, Mood> = {
   landing: "intro",
   lobby: "lobby",
-  "role-reveal": "tension",
   statement: "tension",
   reveal: "reveal",
   leaderboard: "lobby",
@@ -41,7 +46,6 @@ const PHASE_MOOD: Record<string, Mood> = {
 const PHASE_TINT: Record<string, string> = {
   landing: "verdant",
   lobby: "cyan",
-  "role-reveal": "amber",
   statement: "amber",
   reveal: "rose",
   leaderboard: "verdant",
@@ -50,7 +54,6 @@ const PHASE_TINT: Record<string, string> = {
 
 const PHASE_LABEL: Record<string, string> = {
   lobby: "Waiting room",
-  "role-reveal": "Roles",
   statement: "In play",
   reveal: "Reveal",
   leaderboard: "Standings",
@@ -102,18 +105,25 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
     if (typeof window !== "undefined") window.scrollTo(0, 0);
   }, [phase]);
 
-  // Browsers only allow audio after a gesture. Arm the score on the first one.
+  // Browsers only allow audio after a gesture. Arm the score inside the first
+  // tap so phone browsers let the track start.
   useEffect(() => {
     if (armed) return;
     const arm = () => {
       unlockAudio();
+      const state = useGame.getState();
+      if (state.musicOn) {
+        const nextMood = PHASE_MOOD[state.phase] ?? "intro";
+        startMusic(nextMood);
+        setMood(nextMood);
+      }
       setArmed(true);
     };
-    window.addEventListener("pointerdown", arm, { once: true });
-    window.addEventListener("keydown", arm, { once: true });
+    window.addEventListener("pointerdown", arm, { once: true, capture: true });
+    window.addEventListener("keydown", arm, { once: true, capture: true });
     return () => {
-      window.removeEventListener("pointerdown", arm);
-      window.removeEventListener("keydown", arm);
+      window.removeEventListener("pointerdown", arm, true);
+      window.removeEventListener("keydown", arm, true);
     };
   }, [armed]);
 
@@ -132,9 +142,29 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
     );
   }, [armed, musicOn, phase]);
 
+  // If the browser blocked the first play, retry inside the next tap or when
+  // the page becomes visible again.
+  useEffect(() => {
+    if (!armed) return;
+    const retry = () => {
+      if (useGame.getState().musicOn) ensureMusicPlaying();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") retry();
+    };
+    window.addEventListener("pointerdown", retry, true);
+    window.addEventListener("keydown", retry, true);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pointerdown", retry, true);
+      window.removeEventListener("keydown", retry, true);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [armed]);
+
   useEffect(() => {
     if (!soundOn) return;
-    if (phase === "role-reveal" || phase === "statement") sfx.whoosh();
+    if (phase === "statement") sfx.whoosh();
   }, [phase, soundOn]);
 
   const inGame = phase !== "landing";
@@ -237,7 +267,6 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
         >
           {phase === "landing" && <Landing />}
           {phase === "lobby" && <Lobby />}
-          {phase === "role-reveal" && <RoleReveal />}
           {phase === "statement" && <Statement />}
           {phase === "reveal" && <Reveal />}
           {phase === "leaderboard" && <LeaderboardScreen />}

@@ -1,6 +1,7 @@
 import { Music2, Music4, Volume2, VolumeX } from "lucide-react";
 import { useGame } from "../state/store";
 import { sfx, unlockAudio } from "../audio/sound";
+import { startMusic, stopMusic } from "../audio/music";
 
 /**
  * Two small controls instead of one mute button: the score and the effects are
@@ -18,8 +19,15 @@ export function SoundToggle() {
         type="button"
         onClick={() => {
           unlockAudio();
-          if (!musicOn) setTimeout(() => sfx.select(), 120);
-          toggleMusic();
+          if (musicOn) {
+            stopMusic();
+            toggleMusic();
+          } else {
+            toggleMusic();
+            // Start inside the tap so phone browsers allow playback.
+            startMusic();
+            setTimeout(() => sfx.select(), 120);
+          }
         }}
         aria-label={musicOn ? "Mute soundtrack" : "Play soundtrack"}
         title={musicOn ? "Soundtrack on" : "Soundtrack off"}

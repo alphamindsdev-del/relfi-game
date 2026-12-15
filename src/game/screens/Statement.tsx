@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -51,14 +51,15 @@ export function Statement() {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [secretOpen, setSecretOpen] = useState(false);
-  const [showRole, setShowRole] = useState(true);
+  const [showRole, setShowRole] = useState(false);
 
   const you: PlayerRound | undefined =
     round[youId] ??
     (youRole
       ? { playerId: youId, role: youRole as Role, locked: false, awarded: 0 }
       : undefined);
-  const role: Role = you?.role ?? (mode === "solo" ? "solo" : "skeptic");
+  const assignedRole: Role | null = you?.role ?? youRole ?? null;
+  const role: Role = assignedRole ?? (mode === "solo" ? "solo" : "skeptic");
   const isSeer = role === "seer";
   const isSolo = mode === "solo" || role === "solo";
   const isHost = !!user && hostUserId === user.id;
@@ -69,15 +70,26 @@ export function Statement() {
     return parseClueVariant(clue.variant, clue.payload, clue.clueType, clue.clueContent);
   }, [clue]);
 
-  // One beat of theatre per round: reveal the role, then the statement.
+  // One role card per round. This is the only role reveal in the app, so a
+  // player never sees two cards with different roles in the same round.
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
+  const roleRevealRound = useRef<number | null>(null);
+
   useEffect(() => {
-    setShowRole(true);
+    if (!assignedRole) return;
+    if (roleRevealRound.current === roundIndex) return;
+    roleRevealRound.current = roundIndex;
     setSecretOpen(false);
-    if (soundOn) sfx.roleReveal();
+    setShowRole(true);
+    if (soundOnRef.current) sfx.roleReveal();
+  }, [roundIndex, assignedRole]);
+
+  useEffect(() => {
+    if (!showRole) return;
     const t = setTimeout(() => setShowRole(false), 2600);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roundIndex]);
+  }, [showRole, roundIndex]);
 
   const waitingOn = Object.values(round).filter((r) => !r.locked && r.playerId !== youId);
   const revealedSeer = players.find((p) => seerPicks[p.id]);
@@ -131,7 +143,7 @@ export function Statement() {
             Round {roundIndex + 1}
             {maxRounds > 0 ? ` / ${maxRounds}` : ""}
           </div>
-          <RolePill role={role} />
+          {assignedRole && <RolePill role={assignedRole} />}
         </div>
 
         <div className="flex items-center gap-2">
@@ -371,7 +383,7 @@ export function Statement() {
 
       {/* role reveal moment */}
       <AnimatePresence>
-        {showRole && (
+        {showRole && assignedRole && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -381,7 +393,7 @@ export function Statement() {
             className="fixed inset-0 z-50 grid place-items-center bg-black/75 px-6 backdrop-blur-md"
           >
             <div className="w-full max-w-md text-center">
-              <RoleRevealCard role={role} />
+              <RoleRevealCard role={assignedRole} roundNumber={roundIndex + 1} />
               <button
                 onClick={(e) => {
                   e.stopPropagation();

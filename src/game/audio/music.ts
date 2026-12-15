@@ -7,9 +7,10 @@
  * the lobby, fuller while answers are locked, softer on the reveal so the
  * correct/wrong cues cut through, and open on the final podium.
  *
- * The browser blocks sound until the first tap or key press. `RelFiGame`
- * calls `startMusic` after that first gesture and `stopMusic` when the
- * soundtrack toggle is off.
+ * Browsers block sound until the first tap or key press. `RelFiGame` calls
+ * `startMusic` inside that first gesture and `ensureMusicPlaying` on later
+ * taps if the browser blocked it. `stopMusic` runs when the soundtrack toggle
+ * is off.
  */
 
 export type Mood = 'intro' | 'lobby' | 'tension' | 'reveal' | 'final'
@@ -17,11 +18,11 @@ export type Mood = 'intro' | 'lobby' | 'tension' | 'reveal' | 'final'
 const TRACK_URL = '/audio/funky-gameplay.mp3'
 
 const MOOD_VOLUME: Record<Mood, number> = {
-  intro: 0.26,
-  lobby: 0.32,
-  tension: 0.42,
-  reveal: 0.3,
-  final: 0.44,
+  intro: 0.42,
+  lobby: 0.5,
+  tension: 0.6,
+  reveal: 0.48,
+  final: 0.6,
 }
 
 let audio: HTMLAudioElement | null = null
@@ -44,7 +45,21 @@ function ensureAudio(): HTMLAudioElement | null {
 function targetVolume(): number {
   if (!running) return 0
   // A small lift while the countdown is hot, never enough to drown the SFX.
-  return Math.min(0.56, MOOD_VOLUME[mood] * (0.9 + intensity * 0.2))
+  return Math.min(0.72, MOOD_VOLUME[mood] * (0.9 + intensity * 0.2))
+}
+
+function startPlayback(a: HTMLAudioElement) {
+  if (!a.paused) return
+  try {
+    const played = a.play()
+    if (played && typeof played.then === 'function') {
+      // Some mobile browsers block play() when it is not inside the gesture.
+      // `ensureMusicPlaying` retries on the next tap, so ignore this rejection.
+      played.catch(() => {})
+    }
+  } catch {
+    // Older browsers can throw synchronously when autoplay is blocked.
+  }
 }
 
 function fadeTo(target: number, ms = 350, onDone?: () => void) {
@@ -86,11 +101,19 @@ export function startMusic(nextMood: Mood = mood) {
   if (!a) return
   mood = nextMood
   running = true
-  if (a.paused) {
-    const played = a.play()
-    if (played && typeof played.catch === 'function') played.catch(() => {})
-  }
+  // Call play() right here. When this runs inside a tap handler, mobile
+  // browsers allow playback.
+  startPlayback(a)
   fadeTo(targetVolume(), 600)
+}
+
+/** Retry after a blocked autoplay. Safe to call on any tap or key press. */
+export function ensureMusicPlaying() {
+  if (!running) return
+  const a = ensureAudio()
+  if (!a) return
+  startPlayback(a)
+  if (!a.paused) fadeTo(targetVolume(), 450)
 }
 
 export function stopMusic() {

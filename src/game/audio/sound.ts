@@ -324,30 +324,65 @@ export const sfx = {
     tone(e, { freq: 110, dur: 0.32, type: 'triangle', gain: 0.08 })
   },
 
-  /** You missed: a descending two-note buzz with a low thud. */
+  /** You got it right: party popper, bright fanfare and a short cheer. */
+  celebration() {
+    const e = engine()
+    if (!e) return
+    // Party popper pop.
+    noise(e, { dur: 0.07, gain: 0.11, type: 'highpass', from: 2200 })
+    tone(e, { freq: 170, glideTo: 64, glideDur: 0.13, dur: 0.16, type: 'sine', gain: 0.2 })
+    // Fast rising fanfare.
+    ;[72, 76, 79, 84, 88, 91, 96].forEach((m, i) => {
+      const at = 0.04 + i * 0.06
+      bell(e, m, at, 0.1, 1.25)
+      tone(e, {
+        freq: midiToFreq(m),
+        at,
+        dur: 0.4,
+        type: 'triangle',
+        gain: 0.065,
+        reverb: 0.3,
+        filter: 6200,
+      })
+    })
+    // Short crowd burst and high shimmer.
+    crowd(e, 0.12, 1.8, 0.075)
+    noise(e, { at: 0.06, dur: 0.75, gain: 0.03, type: 'highpass', from: 3600, reverb: 0.5 })
+  },
+
+  /** You missed: a losing three-note "wah-wah-waaah" fall with a low thud. */
   miss() {
     const e = engine()
     if (!e) return
-    tone(e, { freq: 196, dur: 0.24, type: 'sawtooth', gain: 0.11, filter: 950 })
-    tone(e, {
-      freq: 174.6,
-      at: 0.17,
-      dur: 0.2,
-      type: 'sawtooth',
-      gain: 0.115,
-      filter: 900,
+    const fall = [
+      { midi: 58, at: 0, dur: 0.26 },
+      { midi: 55, at: 0.21, dur: 0.26 },
+      { midi: 51, at: 0.42, dur: 0.7 },
+    ]
+    fall.forEach((n, i) => {
+      const last = i === fall.length - 1
+      tone(e, {
+        freq: midiToFreq(n.midi),
+        at: n.at,
+        dur: n.dur,
+        type: 'sawtooth',
+        gain: 0.105,
+        filter: 980,
+        glideTo: last ? midiToFreq(38) : undefined,
+        glideDur: n.dur,
+        reverb: 0.22,
+      })
+      tone(e, {
+        freq: midiToFreq(n.midi - 12),
+        at: n.at,
+        dur: n.dur,
+        type: 'triangle',
+        gain: 0.085,
+        filter: 700,
+      })
     })
-    tone(e, {
-      freq: 146.8,
-      at: 0.32,
-      dur: 0.46,
-      type: 'sawtooth',
-      gain: 0.12,
-      glideTo: 98,
-      filter: 760,
-    })
-    tone(e, { freq: 64, glideTo: 40, glideDur: 0.42, dur: 0.5, type: 'sine', gain: 0.22 })
-    noise(e, { at: 0.02, dur: 0.5, gain: 0.055, type: 'lowpass', from: 760, to: 190 })
+    tone(e, { freq: 70, glideTo: 36, glideDur: 0.55, dur: 0.65, type: 'sine', gain: 0.22 })
+    noise(e, { at: 0.42, dur: 0.75, gain: 0.045, type: 'lowpass', from: 760, to: 180 })
   },
 
   /** Standings arrive: an upward sweep that lands on a soft chord. */

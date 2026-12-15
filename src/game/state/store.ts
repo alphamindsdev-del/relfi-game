@@ -460,7 +460,7 @@ export const useGame = create<Store>((set, get) => ({
 function mapPhase(backendPhase: string): Phase {
   const map: Record<string, Phase> = {
     lobby: 'lobby',
-    role_assignment: 'role-reveal',
+    role_assignment: 'statement',
     statement_revealed: 'statement',
     reveal: 'reveal',
     leaderboard: 'leaderboard',

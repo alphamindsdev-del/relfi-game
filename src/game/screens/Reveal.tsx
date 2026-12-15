@@ -5,6 +5,7 @@ import { CategoryChip } from "../components/CategoryChip";
 import { Avatar } from "../components/Avatar";
 import { TokenCounter } from "../components/TokenCounter";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { ConfettiBurst } from "../components/Confetti";
 import { useGame } from "../state/store";
 import { useAuth } from "../state/auth-store";
 import { sfx } from "../audio/sound";
@@ -36,26 +37,42 @@ export function Reveal() {
 
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
 
   const correctCategoryId: string | undefined = revealData?.correctCategoryId;
   const correct = categories.find((c) => c.id === correctCategoryId);
   const youEarned = round[youId]?.awarded ?? 0;
+  const hasResult = !!youId && !!round[youId];
+  // Win or lose follows the player's mapping, not only the tokens. A Seer with
+  // the right answer earns 0 tokens when nobody follows, but still got it right.
+  const youCorrect = hasResult && !!correctCategoryId && round[youId]?.pick === correctCategoryId;
   const isHost = !!user && hostUserId === user.id;
 
+  // The burst lands with the result cue, 460 ms after the reveal opens.
   useEffect(() => {
-    if (!soundOn) return;
-    sfx.roundClose();
-    const revealTimer = setTimeout(() => sfx.reveal(), 650);
-    // The player's own result lands after the reveal swell, on its own. A
-    // clear rising chime for a hit, a clear falling buzz for a miss.
-    const resultTimer = setTimeout(() => {
-      if (youEarned > 0) sfx.right();
-      else sfx.miss();
-    }, 1400);
+    if (!revealData) return;
+    setCelebrate(false);
+    const start = setTimeout(() => {
+      if (youCorrect) setCelebrate(true);
+    }, 460);
+    const stop = setTimeout(() => setCelebrate(false), 3300);
     return () => {
-      clearTimeout(revealTimer);
-      clearTimeout(resultTimer);
+      clearTimeout(start);
+      clearTimeout(stop);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealData]);
+
+  // Sound follows the same beat: reveal swell, then the result cue when the
+  // answer and the player's own result are on screen.
+  useEffect(() => {
+    if (!revealData || !soundOn) return;
+    sfx.reveal();
+    const resultTimer = setTimeout(() => {
+      if (youCorrect) sfx.celebration();
+      else if (hasResult) sfx.miss();
+    }, 460);
+    return () => clearTimeout(resultTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soundOn, revealData]);
 
@@ -73,6 +90,7 @@ export function Reveal() {
 
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-5xl flex-col px-4 pb-4 pt-[4.25rem] md:h-[100dvh] md:px-6">
+      {celebrate && <ConfettiBurst />}
       <div className="flex shrink-0 items-center justify-between">
         <button onClick={() => setConfirmLeave(true)} className={ROUND_CONTROL} title="Leave game" aria-label="Leave game">
           <LogOut className="h-4 w-4" />
@@ -115,14 +133,27 @@ export function Reveal() {
               )}
             </motion.div>
 
-            {youEarned > 0 ? (
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full border-2 border-[#8fe3ec] bg-[#ddf7fa] px-3 py-1.5 text-xs font-bold text-[#08717d]">
-                <Check className="h-4 w-4" strokeWidth={3} /> You earned {youEarned} token{youEarned === 1 ? "" : "s"}
-              </div>
+            {youCorrect ? (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.85 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 0.42, duration: 0.3, type: "spring", stiffness: 320, damping: 20 }}
+                className="mt-3 inline-flex items-center gap-2 rounded-full border-2 border-[#8fe3ec] bg-[#ddf7fa] px-3 py-1.5 text-xs font-bold text-[#08717d]"
+              >
+                <Check className="h-4 w-4" strokeWidth={3} />
+                {youEarned > 0
+                  ? `You earned ${youEarned} token${youEarned === 1 ? "" : "s"}`
+                  : "Correct mapping · no followers"}
+              </motion.div>
             ) : (
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full border-2 border-ink/15 bg-white px-3 py-1.5 text-xs font-bold text-muted-foreground">
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.85 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 0.42, duration: 0.3, type: "spring", stiffness: 320, damping: 20 }}
+                className="mt-3 inline-flex items-center gap-2 rounded-full border-2 border-ink/15 bg-white px-3 py-1.5 text-xs font-bold text-muted-foreground"
+              >
                 No tokens this round.
-              </div>
+              </motion.div>
             )}
           </div>
 

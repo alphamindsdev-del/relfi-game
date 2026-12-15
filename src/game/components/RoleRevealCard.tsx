@@ -32,7 +32,7 @@ const roleMeta: Record<
   },
 };
 
-export function RoleRevealCard({ role }: { role: Role }) {
+export function RoleRevealCard({ role, roundNumber }: { role: Role; roundNumber?: number }) {
   const m = roleMeta[role];
   return (
     <motion.div
@@ -50,7 +50,7 @@ export function RoleRevealCard({ role }: { role: Role }) {
           <m.Icon className="h-10 w-10" strokeWidth={2.5} />
         </div>
         <div className="mt-6 font-label text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-          This round you are
+          {roundNumber ? `Round ${roundNumber} · ` : ""}This round you are
         </div>
         <h2 className="mt-2 font-display text-[2.75rem] font-extrabold leading-none" style={{ color: m.text }}>
           {m.title}
