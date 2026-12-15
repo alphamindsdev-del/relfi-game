@@ -58,7 +58,7 @@ export function SecretRoomModal({
                 </span>
               </div>
 
-              <h3 className="mt-3 font-display text-2xl font-bold">Your clue</h3>
+              <h3 className="mt-3 font-display text-[1.65rem] font-bold">Your clue</h3>
 
               <div className="mt-4 space-y-3">
                 {clue.kind === "none" && (
@@ -143,7 +143,7 @@ export function SecretRoomModal({
 
               <button
                 onClick={onClose}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary-gradient px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-lock"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary-gradient px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.1em] text-primary-foreground shadow-lock"
               >
                 <EyeOff className="h-4 w-4" />
                 Back to the round

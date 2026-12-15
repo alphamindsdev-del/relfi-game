@@ -20,27 +20,34 @@ export function ConfirmModal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/65 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+    >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="mx-4 w-full max-w-sm rounded-3xl border bg-card p-6 text-center"
+        initial={{ opacity: 0, scale: 0.95, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        className="panel w-full max-w-sm rounded-3xl p-6 text-center"
       >
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-          <AlertTriangle className="h-6 w-6 text-destructive" />
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl border-2 border-ink bg-[#fff1a8] shadow-[3px_3px_0_#101012]">
+          <AlertTriangle className="h-6 w-6 text-ink" strokeWidth={2.5} />
         </div>
-        <h3 className="font-display text-lg font-bold">{title}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+        <h3 id="confirm-title" className="font-display text-[1.55rem] font-bold leading-tight">
+          {title}
+        </h3>
+        <p className="mt-2 text-sm font-medium leading-relaxed text-muted-foreground">{message}</p>
         <div className="mt-6 flex gap-3">
           <button
             onClick={onCancel}
-            className="flex-1 rounded-2xl border px-4 py-3 font-semibold text-sm hover:bg-card"
+            className="flex-1 rounded-xl border-2 border-ink bg-white px-4 py-3 font-display text-sm uppercase tracking-[0.06em] text-ink transition-colors hover:bg-[#fff6d6] active:translate-y-[2px]"
           >
             {cancelLabel}
           </button>
           <button
             onClick={onConfirm}
-            className="flex-1 rounded-2xl bg-destructive px-4 py-3 font-semibold text-sm text-destructive-foreground hover:opacity-90"
+            className="flex-1 rounded-xl bg-primary-gradient px-4 py-3 font-display text-sm uppercase tracking-[0.06em] text-primary-foreground"
           >
             {confirmLabel}
           </button>

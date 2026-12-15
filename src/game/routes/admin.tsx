@@ -17,6 +17,7 @@ export const Route = createFileRoute("/admin")({
 
 function Admin() {
   const user = useAuth((s) => s.user);
+  const initialized = useAuth((s) => s.initialized);
   const loadSession = useAuth((s) => s.loadSession);
   const [tab, setTab] = useState<"categories" | "decks" | "cards" | "team" | "tutorial">("categories");
   const [categories, setCategories] = useState<ApiCategory[]>([]);
@@ -53,26 +54,53 @@ function Admin() {
     }
   }, [selectedDeckId])
 
+  if (!initialized || loading) {
+    return (
+      <div className="relfi-root flex min-h-screen items-center justify-center bg-hero">
+        <div className="panel flex items-center gap-3 rounded-full px-6 py-4">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <span className="text-sm font-bold text-ink">Loading admin…</span>
+        </div>
+      </div>
+    )
+  }
+
   if (!user) {
     return (
-      <div className="relfi-root min-h-screen bg-hero flex items-center justify-center">
-        <p className="text-muted-foreground">Please sign in to access admin.</p>
+      <div className="relfi-root flex min-h-screen items-center justify-center bg-hero px-4">
+        <div className="panel max-w-sm rounded-3xl p-8 text-center">
+          <div className="eyebrow text-primary">Admin</div>
+          <h1 className="mt-2 font-display text-2xl">Sign in first</h1>
+          <p className="mt-2 text-sm font-semibold text-muted-foreground">
+            Use an admin account to open the deck manager.
+          </p>
+          <Link
+            to="/"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary-gradient px-6 py-3 font-display text-sm uppercase tracking-[0.06em] text-primary-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to game
+          </Link>
+        </div>
       </div>
     )
   }
 
   if (user.role !== 'admin') {
     return (
-      <div className="relfi-root min-h-screen bg-hero flex items-center justify-center">
-        <p className="text-muted-foreground">Admin access required.</p>
-      </div>
-    )
-  }
-
-  if (loading) {
-    return (
-      <div className="relfi-root min-h-screen bg-hero flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="relfi-root flex min-h-screen items-center justify-center bg-hero px-4">
+        <div className="panel max-w-sm rounded-3xl p-8 text-center">
+          <div className="eyebrow text-primary">Admin</div>
+          <h1 className="mt-2 font-display text-2xl">Admin access required</h1>
+          <p className="mt-2 text-sm font-semibold text-muted-foreground">
+            This account cannot open the deck manager.
+          </p>
+          <Link
+            to="/"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary-gradient px-6 py-3 font-display text-sm uppercase tracking-[0.06em] text-primary-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to game
+          </Link>
+        </div>
       </div>
     )
   }
@@ -203,29 +231,37 @@ function Admin() {
   const selectedDeck = decks.find((d) => d.id === selectedDeckId)
 
   return (
-    <div className="relfi-root min-h-screen bg-hero">
-      <header className="border-b bg-card/50 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-4">
-            <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="h-4 w-4" /> Back to game
+    <div className="relfi-root min-h-screen bg-hero text-ink">
+      <header className="border-b-2 border-ink bg-sun/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <Link
+              to="/"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-ink bg-white px-3.5 py-2 font-label text-[10px] uppercase tracking-[0.08em] text-ink shadow-[0_2px_0_#101012] transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] active:shadow-none"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Back to game</span><span className="sm:hidden">Back</span>
             </Link>
-            <div className="hidden font-display text-lg font-bold sm:block">REL·FI Admin</div>
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+              <span className="wordmark text-2xl">REL·FI</span>
+              <span className="font-label text-[10px] uppercase tracking-[0.14em] text-ink/70">Admin</span>
+            </div>
           </div>
-          <div className="text-xs uppercase tracking-widest text-muted-foreground">
-            {user.display_name} (admin)
+          <div className="shrink-0 font-label text-[10px] uppercase tracking-[0.08em] text-ink/65">
+            {user.display_name}
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
-        <div className="mb-6 flex gap-2">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mb-6 flex flex-wrap gap-2">
           {(["categories", "decks", "cards", "team", "tutorial"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold uppercase tracking-widest ${
-                tab === t ? "bg-primary text-primary-foreground" : "border text-muted-foreground hover:text-foreground"
+              className={`rounded-full border-2 border-ink px-4 py-2 font-label text-[10px] uppercase leading-none tracking-[0.08em] transition-colors ${
+                tab === t
+                  ? "bg-primary text-white shadow-[0_2px_0_#101012]"
+                  : "bg-white text-ink/70 hover:bg-[#fff1a8] hover:text-ink"
               }`}
             >
               {t}
@@ -235,22 +271,22 @@ function Admin() {
 
         {tab === "categories" && (
           <div>
-            <div className="mb-4 flex items-center justify-between">
-              <div className="font-display text-lg font-bold">Categories ({categories.length})</div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="font-display text-[1.5rem] font-bold">Categories ({categories.length})</div>
               <button
                 onClick={() => setEditingCategory({ name: '', color_hex: '#A2C22E', short_code: '', icon_key: '', definition: '' })}
-                className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-sm font-bold text-primary-foreground"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-xs font-bold text-primary-foreground sm:text-sm"
               >
                 <Plus className="h-4 w-4" /> New category
               </button>
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {categories.map((c) => (
-                <div key={c.id} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-                  <div className="h-10 w-10 rounded-full shrink-0" style={{ background: c.color_hex }} />
+                <div key={c.id} className="flex min-w-0 items-center gap-3 rounded-2xl border-2 border-ink bg-white p-3 shadow-[0_2px_0_#101012] sm:p-4">
+                  <div className="h-10 w-10 shrink-0 rounded-full border-2 border-ink" style={{ background: c.color_hex }} />
                   <div className="flex-1 min-w-0">
-                    <div className="font-display text-lg font-bold">{c.name} {c.short_code && <span className="text-xs text-muted-foreground">({c.short_code})</span>}</div>
-                    <div className="text-xs text-muted-foreground truncate">{c.definition}</div>
+                    <div className="break-words font-display text-[17px] font-bold leading-snug">{c.name} {c.short_code && <span className="font-label text-[10px] font-bold text-ink/55">({c.short_code})</span>}</div>
+                    <div className="truncate text-xs font-medium text-muted-foreground">{c.definition}</div>
                   </div>
                   <div className="flex gap-1">
                     <button onClick={() => setEditingCategory(c)} className="p-1 text-muted-foreground hover:text-foreground">
@@ -268,11 +304,11 @@ function Admin() {
 
         {tab === "decks" && (
           <div>
-            <div className="mb-4 flex items-center justify-between">
-              <div className="font-display text-lg font-bold">Decks ({decks.length})</div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="font-display text-[1.5rem] font-bold">Decks ({decks.length})</div>
               <button
                 onClick={() => setEditingDeck({ title: '', description: '' })}
-                className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-sm font-bold text-primary-foreground"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-xs font-bold text-primary-foreground sm:text-sm"
               >
                 <Plus className="h-4 w-4" /> New deck
               </button>
@@ -284,13 +320,13 @@ function Admin() {
                   className={`rounded-2xl border bg-card p-4 cursor-pointer transition ${selectedDeckId === d.id ? 'border-primary' : 'hover:bg-card/80'}`}
                   onClick={() => { setSelectedDeckId(d.id); setTab('cards') }}
                 >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-display text-lg font-bold">{d.title}</div>
-                      {d.description && <p className="text-sm text-muted-foreground">{d.description}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 basis-48">
+                      <div className="break-words font-display text-lg font-bold">{d.title}</div>
+                      {d.description && <p className="break-words text-sm font-normal text-muted-foreground">{d.description}</p>}
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-xs text-muted-foreground">{d.card_count || 0} cards</div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
+                      <div className="text-xs font-medium text-muted-foreground">{d.card_count || 0} cards</div>
                       {!d.is_published ? (
                         <button
                           onClick={(e) => { e.stopPropagation(); publishDeck(d.id) }}
@@ -314,11 +350,11 @@ function Admin() {
 
         {tab === "cards" && (
           <div>
-            <div className="mb-4 flex items-center gap-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
               <select
                 value={selectedDeckId}
                 onChange={(e) => setSelectedDeckId(e.target.value)}
-                className="rounded-xl border bg-background/50 px-4 py-2 text-sm"
+                className="min-w-0 max-w-full flex-1 rounded-xl border bg-background/50 px-3 py-2 text-sm font-medium sm:max-w-xs sm:flex-none sm:px-4"
               >
                 <option value="">Select a deck...</option>
                 {decks.map((d) => (
@@ -326,13 +362,13 @@ function Admin() {
                 ))}
               </select>
               {selectedDeck && (
-                <div className="text-xs text-muted-foreground">{cards.length} cards</div>
+                <div className="shrink-0 text-xs font-medium text-muted-foreground">{cards.length} cards</div>
               )}
               {selectedDeckId && (
-                <div className="ml-auto flex items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
                   <button
                     onClick={() => setAiOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/20"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/20 sm:px-4 sm:text-sm"
                     title="Write statements with AI"
                   >
                     <Sparkles className="h-4 w-4" />
@@ -341,7 +377,7 @@ function Admin() {
                   <button
                     onClick={() => bulkFileInputRef.current?.click()}
                     disabled={uploading}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-bold text-foreground hover:bg-card disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold text-foreground hover:bg-card disabled:opacity-50 sm:px-4 sm:text-sm"
                     title="Upload statement images in bulk"
                   >
                     {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}
@@ -357,7 +393,7 @@ function Admin() {
                   />
                   <button
                     onClick={() => setEditingCard({ statement_text: '', statement_image_url: '', correct_category_id: categories[0]?.id, clue_variant: 'none', clue_type: 'none', clue_content: '', difficulty: 'medium' })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-sm font-bold text-primary-foreground"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-3 py-2 text-xs font-bold text-primary-foreground sm:px-4 sm:text-sm"
                   >
                     <Plus className="h-4 w-4" /> New card
                   </button>
@@ -400,71 +436,125 @@ function Admin() {
             )}
 
             {selectedDeckId && (
-              <div className="rounded-3xl border bg-card">
-                <table className="w-full">
-                  <thead className="text-xs uppercase tracking-widest text-muted-foreground">
-                    <tr>
-                      <th className="p-3 text-left font-normal">Statement</th>
-                      <th className="p-3 text-left font-normal">Answer</th>
-                      <th className="p-3 text-left font-normal">Clue</th>
-                      <th className="p-3 text-right font-normal">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cards.map((c) => {
-                      const ans = categories.find((cat) => cat.id === c.correct_category_id);
-                      return (
-                        <tr key={c.id} className="border-t">
-                          <td className="max-w-md p-3">
-                            {c.statement_image_url ? (
-                              <div className="flex items-center gap-2">
-                                <img src={c.statement_image_url} alt="Statement" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-                                {c.statement_text ? (
-                                  <span className="truncate text-xs text-muted-foreground">{c.statement_text}</span>
-                                ) : (
-                                  <span className="truncate text-xs uppercase tracking-widest text-muted-foreground">Image card</span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="truncate">{c.statement_text}</span>
-                            )}
-                          </td>
-                          <td className="p-3">
-                            {ans ? (
-                              <span
-                                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
-                                style={{
-                                  background: `${ans.color_hex}22`,
-                                  color: ans.color_hex,
-                                  border: `1px solid ${ans.color_hex}66`,
-                                }}
-                              >
-                                {ans.name}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-400">
-                                Unassigned
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3 text-xs uppercase tracking-widest text-muted-foreground">
-                            {c.clue_type === 'text' ? 'Text' : c.clue_type === 'image' ? 'Image' : c.clue_variant}
-                          </td>
-                          <td className="p-3 text-right">
-                            <button onClick={() => setEditingCard(c)} className="mr-2 text-muted-foreground hover:text-foreground">
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button onClick={() => deleteCard(c.id)} className="text-muted-foreground hover:text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                {cards.length === 0 && (
+              <div className="max-w-full overflow-hidden rounded-3xl border bg-card">
+                {cards.length === 0 ? (
                   <p className="p-6 text-center text-sm text-muted-foreground">No cards yet. Create your first card.</p>
+                ) : (
+                  <>
+                    {/* Phone: one stacked block per card so no column is cut off. */}
+                    <div className="divide-y divide-ink/10 md:hidden">
+                      {cards.map((c) => {
+                        const ans = categories.find((cat) => cat.id === c.correct_category_id);
+                        return (
+                          <div key={c.id} className="p-3.5">
+                            <div className="flex items-start gap-3">
+                              {c.statement_image_url && (
+                                <img src={c.statement_image_url} alt="Statement" className="h-14 w-14 shrink-0 rounded-lg border object-cover" />
+                              )}
+                              <p className="min-w-0 flex-1 break-words text-sm font-medium leading-relaxed">
+                                {c.statement_text || (
+                                  <span className="text-xs uppercase tracking-[0.08em] text-muted-foreground">Image card</span>
+                                )}
+                              </p>
+                              <div className="flex shrink-0 gap-1">
+                                <button onClick={() => setEditingCard(c)} aria-label="Edit card" className="rounded-full p-1.5 text-muted-foreground hover:bg-[#fff6d6] hover:text-foreground">
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button onClick={() => deleteCard(c.id)} aria-label="Delete card" className="rounded-full p-1.5 text-muted-foreground hover:bg-[#ffe3e5] hover:text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              {ans ? (
+                                <span
+                                  className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                  style={{
+                                    background: `${ans.color_hex}22`,
+                                    color: ans.color_hex,
+                                    border: `1px solid ${ans.color_hex}66`,
+                                  }}
+                                >
+                                  {ans.name}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-[#b87a00]">
+                                  Unassigned
+                                </span>
+                              )}
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                                {c.clue_type === 'text' ? 'Text clue' : c.clue_type === 'image' ? 'Image clue' : 'No clue'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="hidden max-w-full overflow-x-auto md:block">
+                      <table className="w-full min-w-[680px]">
+                        <thead className="text-xs uppercase tracking-widest text-muted-foreground">
+                          <tr>
+                            <th className="p-3 text-left font-normal">Statement</th>
+                            <th className="p-3 text-left font-normal">Answer</th>
+                            <th className="p-3 text-left font-normal">Clue</th>
+                            <th className="p-3 text-right font-normal">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {cards.map((c) => {
+                            const ans = categories.find((cat) => cat.id === c.correct_category_id);
+                            return (
+                              <tr key={c.id} className="border-t">
+                                <td className="max-w-md p-3">
+                                  {c.statement_image_url ? (
+                                    <div className="flex items-center gap-2">
+                                      <img src={c.statement_image_url} alt="Statement" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                                      {c.statement_text ? (
+                                        <span className="truncate text-xs text-muted-foreground">{c.statement_text}</span>
+                                      ) : (
+                                        <span className="truncate text-xs uppercase tracking-widest text-muted-foreground">Image card</span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="truncate">{c.statement_text}</span>
+                                  )}
+                                </td>
+                                <td className="p-3">
+                                  {ans ? (
+                                    <span
+                                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                      style={{
+                                        background: `${ans.color_hex}22`,
+                                        color: ans.color_hex,
+                                        border: `1px solid ${ans.color_hex}66`,
+                                      }}
+                                    >
+                                      {ans.name}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-[#b87a00]">
+                                      Unassigned
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="p-3 text-xs uppercase tracking-widest text-muted-foreground">
+                                  {c.clue_type === 'text' ? 'Text' : c.clue_type === 'image' ? 'Image' : c.clue_variant}
+                                </td>
+                                <td className="p-3 text-right">
+                                  <button onClick={() => setEditingCard(c)} className="mr-2 text-muted-foreground hover:text-foreground">
+                                    <Pencil className="h-4 w-4" />
+                                  </button>
+                                  <button onClick={() => deleteCard(c.id)} className="text-muted-foreground hover:text-destructive">
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -1169,21 +1259,21 @@ function TeamTab() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="font-display text-lg font-bold">Team authorisation</div>
-          <p className="mt-1 max-w-xl text-xs text-muted-foreground">
+          <div className="font-display text-[1.5rem] font-bold">Team authorisation</div>
+          <p className="mt-1 max-w-xl text-xs font-medium leading-relaxed text-muted-foreground">
             Admins can manage decks and questions, and get the in-game admin editor.
             Promote every Commons admin here, or list their emails in the backend
             <span className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">ADMIN_EMAILS</span>
             secret so they are promoted automatically when they sign in.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-full border bg-background/40 px-3 py-2">
-          <Search className="h-3.5 w-3.5 text-muted-foreground" />
+        <div className="flex min-w-0 max-w-full items-center gap-2 rounded-full border bg-background/40 px-3 py-2">
+          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name or email"
-            className="w-44 bg-transparent text-sm outline-none"
+            className="w-40 min-w-0 bg-transparent text-sm outline-none sm:w-44"
           />
         </div>
       </div>
@@ -1211,23 +1301,25 @@ function TeamTab() {
                   </div>
                   <div className="truncate text-[11px] text-muted-foreground">{u.email || "no email (embedded account)"}</div>
                 </div>
-                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest ${u.role === "admin" ? "bg-primary/20 text-primary" : "border text-muted-foreground"}`}>
-                  {u.role}
-                </span>
-                <button
-                  onClick={() => toggleRole(u)}
-                  disabled={busyId === u.id || (me?.id === u.id && u.role === "admin")}
-                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold hover:bg-card disabled:opacity-40"
-                >
-                  {busyId === u.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : u.role === "admin" ? (
-                    <ShieldOff className="h-3.5 w-3.5" />
-                  ) : (
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                  )}
-                  {u.role === "admin" ? "Remove admin" : "Make admin"}
-                </button>
+                <div className="flex w-full items-center justify-between gap-2 pl-12 sm:w-auto sm:justify-start sm:pl-0">
+                  <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest ${u.role === "admin" ? "bg-primary/20 text-primary" : "border text-muted-foreground"}`}>
+                    {u.role}
+                  </span>
+                  <button
+                    onClick={() => toggleRole(u)}
+                    disabled={busyId === u.id || (me?.id === u.id && u.role === "admin")}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold hover:bg-card disabled:opacity-40"
+                  >
+                    {busyId === u.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : u.role === "admin" ? (
+                      <ShieldOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                    )}
+                    {u.role === "admin" ? "Remove admin" : "Make admin"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -1289,7 +1381,7 @@ function TutorialTab() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <div className="font-display text-lg font-bold">Tutorial Video</div>
+        <div className="font-display text-[1.5rem] font-bold">Tutorial Video</div>
       </div>
 
       <div className="rounded-3xl border bg-card p-6">

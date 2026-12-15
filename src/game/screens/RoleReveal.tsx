@@ -28,7 +28,7 @@ export function RoleReveal() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1 }}
-          className="mt-6 text-[10px] uppercase tracking-[0.35em] text-muted-foreground animate-heartbeat"
+          className="mt-6 animate-heartbeat font-label text-[11px] uppercase tracking-[0.18em] text-ink/70"
         >
           Preparing the statement…
         </motion.div>

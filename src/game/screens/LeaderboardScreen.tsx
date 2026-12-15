@@ -33,20 +33,22 @@ export function LeaderboardScreen() {
   const leader = [...players].sort((a, b) => b.tokens - a.tokens)[0];
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] md:h-[100dvh] w-full max-w-3xl flex-col px-4 pb-3 pt-[4rem] md:px-6">
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col px-4 pb-4 pt-[4.25rem] md:h-[100dvh] md:px-6">
       <div className="flex shrink-0 items-center justify-between">
         <button
           onClick={() => setConfirmLeave(true)}
-          className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:text-foreground"
+          className="grid h-10 w-10 place-items-center rounded-full border-2 border-ink bg-white text-ink shadow-[0_2px_0_#101012] transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] active:shadow-none"
           title="Leave game"
+          aria-label="Leave game"
         >
           <LogOut className="h-4 w-4" />
         </button>
         {isHost && (
           <button
             onClick={() => setConfirmEnd(true)}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+            className="grid h-10 w-10 place-items-center rounded-full border-2 border-ink bg-white text-ink shadow-[0_2px_0_#101012] transition-colors hover:border-destructive hover:bg-[#ffe3e5] hover:text-destructive active:translate-y-[2px] active:shadow-none"
             title="End game"
+            aria-label="End game"
           >
             <XCircle className="h-4 w-4" />
           </button>
@@ -55,12 +57,12 @@ export function LeaderboardScreen() {
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-start gap-2 pt-2 md:justify-center md:pt-0">
       <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="w-full shrink-0 text-center">
-        <div className="eyebrow text-primary">
+        <div className="eyebrow text-ink">
           After round {roundNumber}
           {maxRounds > 0 ? ` of ${maxRounds}` : ""}
         </div>
-        <h1 className="mt-1 font-display text-3xl font-black tracking-tight sm:text-4xl">Standings</h1>
-        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+        <h1 className="mt-1 font-display text-[1.9rem] font-extrabold leading-[1.12] sm:text-4xl">Standings</h1>
+        <p className="mt-1 text-sm font-medium text-ink/70">
           {leader && leader.tokens > 0
             ? `${leader.name} leads with ${leader.tokens} token${leader.tokens === 1 ? "" : "s"}.`
             : "No tokens scored yet."}
@@ -78,7 +80,7 @@ export function LeaderboardScreen() {
               sfx.whoosh();
               hostAdvanceRound();
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-6 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-primary-foreground shadow-lock"
+            className="inline-flex items-center gap-2 rounded-2xl bg-primary-gradient px-7 py-3 font-display text-sm font-bold uppercase tracking-[0.06em] text-primary-foreground"
           >
             {isLastRound ? (
               <>
@@ -91,7 +93,7 @@ export function LeaderboardScreen() {
             )}
           </button>
         ) : (
-          <p className="animate-heartbeat text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
+          <p className="animate-heartbeat font-label text-[11px] uppercase tracking-[0.18em] text-ink/70">
             Waiting for the host…
           </p>
         )}

@@ -13,7 +13,7 @@ export function SoundToggle() {
   const toggleMusic = useGame((s) => s.toggleMusic);
 
   return (
-    <div className="glass-panel flex items-center gap-1 rounded-full p-1">
+    <div className="glass-panel flex h-9 items-center gap-0.5 rounded-full p-1">
       <button
         type="button"
         onClick={() => {
@@ -23,11 +23,11 @@ export function SoundToggle() {
         }}
         aria-label={musicOn ? "Mute soundtrack" : "Play soundtrack"}
         title={musicOn ? "Soundtrack on" : "Soundtrack off"}
-        className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${
-          musicOn ? "text-primary hover:bg-primary/15" : "text-muted-foreground hover:bg-white/5"
+        className={`grid h-7 w-7 place-items-center rounded-full transition-colors ${
+          musicOn ? "bg-[#fff1a8] text-ink" : "text-muted-foreground hover:bg-[#fff6d6]"
         }`}
       >
-        {musicOn ? <Music4 className="h-4 w-4" /> : <Music2 className="h-4 w-4" />}
+        {musicOn ? <Music4 className="h-3.5 w-3.5" /> : <Music2 className="h-3.5 w-3.5" />}
       </button>
       <button
         type="button"
@@ -38,11 +38,11 @@ export function SoundToggle() {
         }}
         aria-label={soundOn ? "Mute effects" : "Unmute effects"}
         title={soundOn ? "Effects on" : "Effects off"}
-        className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${
-          soundOn ? "text-primary hover:bg-primary/15" : "text-muted-foreground hover:bg-white/5"
+        className={`grid h-7 w-7 place-items-center rounded-full transition-colors ${
+          soundOn ? "bg-[#fff1a8] text-ink" : "text-muted-foreground hover:bg-[#fff6d6]"
         }`}
       >
-        {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+        {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
       </button>
     </div>
   );

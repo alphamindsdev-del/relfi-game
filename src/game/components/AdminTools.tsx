@@ -34,10 +34,10 @@ export function AdminTools() {
           setOpen(true);
         }}
         title="Admin: edit questions"
-        className="glass-panel inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+        aria-label="Admin: edit questions"
+        className="glass-panel grid h-9 w-9 place-items-center rounded-full text-primary transition-colors hover:bg-[#fff1a8]"
       >
         <ShieldCheck className="h-4 w-4" />
-        <span className="hidden sm:inline">Admin</span>
       </button>
       <AdminPanel
         open={open}
@@ -174,8 +174,8 @@ function AdminPanel({
                 <div className="eyebrow flex items-center gap-1.5 text-primary">
                   <ShieldCheck className="h-3.5 w-3.5" /> Admin
                 </div>
-                <h2 className="mt-1 font-display text-2xl font-bold">Edit the questions</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <h2 className="mt-1 font-display text-[1.6rem] font-bold leading-tight">Edit the questions</h2>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-muted-foreground">
                   Fix a statement, its answer or its clue. Changes apply the next time the card is drawn.
                 </p>
               </div>
@@ -338,7 +338,7 @@ function QuestionForm({
       className="absolute inset-x-0 bottom-0 z-10 max-h-[80%] overflow-y-auto border-t border-white/10 bg-card/95 p-5 backdrop-blur-xl"
     >
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="font-display text-lg font-bold">{isNew ? "New question" : "Edit question"}</h3>
+        <h3 className="font-display text-xl font-bold">{isNew ? "New question" : "Edit question"}</h3>
         <button onClick={onCancel} className="rounded-full border p-1.5 text-muted-foreground hover:text-foreground">
           <X className="h-4 w-4" />
         </button>

@@ -302,22 +302,52 @@ export const sfx = {
     tone(e, { freq: 210, glideTo: 520, glideDur: 0.6, dur: 0.7, type: 'sawtooth', gain: 0.05, filter: 2200, reverb: 0.3 })
   },
 
-  /** You got it right: a snap and a rising major arpeggio. */
+  /** You got it right: a bright snap and a rising major arpeggio. */
   right() {
     const e = engine()
     if (!e) return
-    noise(e, { dur: 0.05, gain: 0.05, type: 'highpass', from: 4200 })
-    ;[72, 76, 79, 84].forEach((m, i) => bell(e, m, 0.03 + i * 0.055, 0.07, 0.8))
-    tone(e, { freq: 49, dur: 0.5, type: 'sine', gain: 0.16 })
+    noise(e, { dur: 0.06, gain: 0.065, type: 'highpass', from: 3600, reverb: 0.15 })
+    ;[72, 76, 79, 84, 88].forEach((m, i) => {
+      const at = 0.02 + i * 0.075
+      bell(e, m, at, 0.105, 1.15)
+      tone(e, {
+        freq: midiToFreq(m),
+        at,
+        dur: 0.5,
+        type: 'triangle',
+        gain: 0.075,
+        reverb: 0.3,
+        filter: 5200,
+      })
+    })
+    tone(e, { freq: 55, dur: 0.5, type: 'sine', gain: 0.2 })
+    tone(e, { freq: 110, dur: 0.32, type: 'triangle', gain: 0.08 })
   },
 
-  /** You missed: a dull drop and a flat tone. */
+  /** You missed: a descending two-note buzz with a low thud. */
   miss() {
     const e = engine()
     if (!e) return
-    tone(e, { freq: 150, glideTo: 92, dur: 0.32, type: 'square', gain: 0.08, filter: 700 })
-    tone(e, { freq: 58, dur: 0.5, type: 'sine', gain: 0.18 })
-    noise(e, { dur: 0.3, gain: 0.035, type: 'lowpass', from: 700, to: 220 })
+    tone(e, { freq: 196, dur: 0.24, type: 'sawtooth', gain: 0.11, filter: 950 })
+    tone(e, {
+      freq: 174.6,
+      at: 0.17,
+      dur: 0.2,
+      type: 'sawtooth',
+      gain: 0.115,
+      filter: 900,
+    })
+    tone(e, {
+      freq: 146.8,
+      at: 0.32,
+      dur: 0.46,
+      type: 'sawtooth',
+      gain: 0.12,
+      glideTo: 98,
+      filter: 760,
+    })
+    tone(e, { freq: 64, glideTo: 40, glideDur: 0.42, dur: 0.5, type: 'sine', gain: 0.22 })
+    noise(e, { at: 0.02, dur: 0.5, gain: 0.055, type: 'lowpass', from: 760, to: 190 })
   },
 
   /** Standings arrive: an upward sweep that lands on a soft chord. */

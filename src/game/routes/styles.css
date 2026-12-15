@@ -4,9 +4,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* REL·FI — a bright, minimal, game-like theme.
-   White canvas, one confident green, chunky rounded controls with a solid
-   bottom edge. Nothing decorative competes with the statement on screen. */
+/* REL·FI — the printed card, on screen.
+   Yellow table. Black ink. White cards. Red for the move. Cyan as the echo. */
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 6px);
@@ -36,8 +35,13 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --font-sans: "Nunito", ui-rounded, ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Nunito", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #101012;
+  --color-sun: #ffd400;
+  --color-cyan-brand: #1fc8dc;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-wordmark: "Russo One", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", monospace;
 }
 
@@ -45,38 +49,38 @@
 .relfi-root {
   --radius: 1rem;
 
-  --background: #ffffff;
-  --foreground: #3c3c3c;
+  --background: #ffd400;
+  --foreground: #101012;
   --card: #ffffff;
-  --card-foreground: #3c3c3c;
+  --card-foreground: #101012;
   --popover: #ffffff;
-  --popover-foreground: #3c3c3c;
+  --popover-foreground: #101012;
 
-  --primary: #58cc02;
+  --primary: #e5232e;
   --primary-foreground: #ffffff;
-  --primary-glow: #89e219;
-  --primary-edge: #46a302;
+  --primary-glow: #ff4d57;
+  --primary-edge: #101012;
 
-  --secondary: #1cb0f6;
-  --secondary-foreground: #ffffff;
-  --muted: #f7f7f7;
-  --muted-foreground: #777777;
-  --accent: #1cb0f6;
-  --accent-foreground: #ffffff;
-  --destructive: #ff4b4b;
+  --secondary: #1fc8dc;
+  --secondary-foreground: #101012;
+  --muted: #f5efe0;
+  --muted-foreground: #544f46;
+  --accent: #1fc8dc;
+  --accent-foreground: #101012;
+  --destructive: #c91922;
   --destructive-foreground: #ffffff;
-  --success: #58cc02;
-  --warning: #ffc800;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
-  --ring: #58cc02;
+  --success: #08717d;
+  --warning: #b87a00;
+  --border: #101012;
+  --input: #101012;
+  --ring: #1fc8dc;
 
-  --gradient-hero: #ffffff;
+  --gradient-hero: #ffd400;
   --gradient-card: #ffffff;
-  --gradient-primary: #58cc02;
-  --shadow-elevated: 0 2px 0 #e5e5e5;
-  --shadow-card: 0 2px 0 #f0f0f0;
-  --shadow-lock: 0 4px 0 var(--primary-edge);
+  --gradient-primary: #e5232e;
+  --shadow-elevated: 4px 4px 0 #101012;
+  --shadow-card: 3px 3px 0 #101012;
+  --shadow-lock: 0 4px 0 #101012;
 
   --transition-snap: cubic-bezier(0.2, 0.9, 0.3, 1.4);
   --transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
@@ -91,11 +95,11 @@
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --chart-1: #58cc02;
-  --chart-2: #1cb0f6;
-  --chart-3: #ffc800;
-  --chart-4: #ce82ff;
-  --chart-5: #ff9600;
+  --chart-1: #e5232e;
+  --chart-2: #1fc8dc;
+  --chart-3: #ffd400;
+  --chart-4: #101012;
+  --chart-5: #b3141d;
 }
 
 @layer base {
@@ -113,23 +117,53 @@
   }
   .relfi-root {
     font-family: var(--font-sans);
+    font-weight: 500;
     color: var(--color-foreground);
   }
+  /* Headings and buttons: one clean geometric sans, never the heavy poster
+     face. Weight 700 keeps them clear without the old chunky strokes. */
   .font-display {
     font-family: var(--font-display);
-    font-weight: 800;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  /* Statements and clues read like body copy at display size: 600 weight,
+     open leading, slight negative tracking. */
+  .font-statement {
+    font-family: var(--font-sans);
+    font-weight: 600;
     letter-spacing: -0.015em;
+  }
+  .font-label {
+    font-family: var(--font-label);
+    font-weight: 700;
   }
   h1,
   h2,
   h3 {
-    font-weight: 800;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.025em;
   }
   ::selection {
-    background: #d7ffb8;
-    color: #3c3c3c;
+    background: #101012;
+    color: #ffd400;
   }
+}
+
+/* The wordmark echoes the printed logo: red block letters with a cyan echo.
+   Russo One stays only here, and on room-code tiles. */
+.wordmark {
+  font-family: var(--font-wordmark);
+  font-weight: 400;
+  letter-spacing: 0.075em;
+  line-height: 1;
+  color: var(--primary);
+  text-shadow: 0.075em 0.075em 0 #1fc8dc;
+}
+.font-code {
+  font-family: var(--font-wordmark);
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 
 @utility bg-hero {
@@ -137,21 +171,21 @@
 }
 @utility bg-card-elevated {
   background: #ffffff;
-  border: 2px solid var(--border);
+  border: 2px solid #101012;
+  box-shadow: 4px 4px 0 #101012;
 }
 @utility bg-primary-gradient {
   background: var(--primary);
-  box-shadow: 0 4px 0 var(--primary-edge);
 }
 @utility shadow-elevated {
-  box-shadow: 0 2px 0 #e5e5e5;
+  box-shadow: 4px 4px 0 #101012;
 }
 @utility shadow-lock {
-  box-shadow: 0 4px 0 var(--primary-edge);
+  box-shadow: 0 4px 0 #101012;
 }
 @utility glass-panel {
   background: #ffffff;
-  border: 2px solid var(--border);
+  border: 2px solid #101012;
 }
 @utility text-shimmer {
   color: var(--primary);
@@ -185,52 +219,60 @@
 }
 
 @layer components {
-  /* One card language: white, 2px hairline, generous radius. */
+  /* One card language: white, black ink edge, hard shadow. */
   .panel {
     position: relative;
     border-radius: 1.25rem;
     background: #ffffff;
-    border: 2px solid var(--border);
-    box-shadow: none;
+    border: 2px solid #101012;
+    box-shadow: 4px 4px 0 #101012;
   }
   .panel-flat {
     border-radius: 1rem;
-    background: #f7f7f7;
-    border: 2px solid transparent;
+    background: #f5efe0;
+    border: 2px solid #101012;
   }
   .eyebrow {
+    font-family: var(--font-sans);
     font-size: 0.6875rem;
-    line-height: 1;
+    line-height: 1.15;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: 800;
-    color: #afafaf;
+    letter-spacing: 0.095em;
+    font-weight: 700;
+    color: #544f46;
   }
   .hairline {
     height: 2px;
-    background: var(--border);
+    background: #101012;
+    opacity: 0.12;
     border-radius: 999px;
   }
   .glow-ring {
-    box-shadow: 0 0 0 3px #d7ffb8;
+    box-shadow: 0 0 0 3px #1fc8dc;
   }
 }
 
-/* Press feel: the solid bottom edge gives way as the control goes down. */
+/* Chunky buttons: red face, black edge, solid bottom shelf. */
 button.bg-primary-gradient,
-button.shadow-lock,
 a.bg-primary-gradient {
+  border: 2px solid #101012;
+  box-shadow: 0 4px 0 #101012;
   transition: transform 80ms ease, box-shadow 80ms ease, filter 120ms ease;
 }
+button.bg-primary-gradient:hover:not(:disabled),
+a.bg-primary-gradient:hover {
+  filter: brightness(1.06);
+}
 button.bg-primary-gradient:active:not(:disabled),
+a.bg-primary-gradient:active,
 button.shadow-lock:active:not(:disabled) {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--primary-edge);
+  box-shadow: 0 1px 0 #101012;
 }
-
-/* Light theme compatibility for the translucent dark styling still used in
-   a few deeper screens: hairlines stay visible, fills stay crisp. */
+/* Compatibility for the older green/neutral utilities still used in deeper
+   screens. Everything maps back to the printed-card palette. */
 @layer utilities {
+  .border-white\/5,
   .border-white\/8,
   .border-white\/10,
   .border-white\/12,
@@ -238,74 +280,129 @@ button.shadow-lock:active:not(:disabled) {
   .border-white\/16,
   .border-white\/20,
   .border-white\/25,
-  .border-white\/35 {
-    border-color: #e5e5e5 !important;
+  .border-white\/35,
+  .border-\[\#e5e5e5\] {
+    border-color: #101012 !important;
   }
-  .bg-white\/\[0\.02\],
-  .bg-white\/\[0\.03\],
-  .bg-white\/\[0\.04\],
-  .bg-white\/\[0\.05\] {
-    background-color: #f7f7f7 !important;
+  .border-\[\#b8e986\] {
+    border-color: #8fe3ec !important;
   }
-  .bg-white\/\[0\.06\],
-  .bg-white\/\[0\.07\] {
-    background-color: #f2f8ec !important;
-  }
-  .text-white\/15,
-  .text-white\/20,
-  .text-white\/25 {
-    color: #afafaf !important;
-  }
-  .bg-background\/40,
-  .bg-background\/50,
-  .bg-background\/60,
-  .bg-background\/80 {
-    background-color: rgba(255, 255, 255, 0.92) !important;
+  .border-\[\#58cc02\],
+  .border-\[\#58cc02\]\/40,
+  .border-\[\#58cc02\]\/50 {
+    border-color: var(--primary) !important;
   }
   .border-primary\/20,
   .border-primary\/25,
   .border-primary\/30,
   .border-primary\/35,
   .border-primary\/40 {
-    border-color: #b8e986 !important;
+    border-color: #101012 !important;
   }
+
+  .bg-white\/\[0\.02\],
+  .bg-white\/\[0\.03\],
+  .bg-white\/\[0\.04\],
+  .bg-white\/\[0\.05\],
+  .bg-white\/5,
+  .bg-white\/10,
+  .bg-\[\#f7f7f7\] {
+    background-color: #f7f2e6 !important;
+  }
+  .bg-white\/\[0\.06\],
+  .bg-white\/\[0\.07\] {
+    background-color: #fff1a8 !important;
+  }
+  .bg-white\/8 {
+    background-color: #efe7d2 !important;
+  }
+  .bg-white\/25 {
+    background-color: #101012 !important;
+  }
+  .bg-background\/40,
+  .bg-background\/50,
+  .bg-background\/60,
+  .bg-background\/75,
+  .bg-background\/80 {
+    background-color: rgba(255, 255, 255, 0.94) !important;
+  }
+
   .bg-primary\/\[0\.06\],
   .bg-primary\/\[0\.07\],
+  .bg-primary\/5,
   .bg-primary\/10 {
-    background-color: #f2fbe8 !important;
+    background-color: #fff6d6 !important;
   }
   .bg-primary\/15,
   .bg-primary\/20 {
-    background-color: #e6f8d3 !important;
-  }
-  .bg-primary\/5 {
-    background-color: #f7fdf1 !important;
+    background-color: #ffefa3 !important;
   }
   .text-primary\/90,
   .text-primary\/50 {
     color: var(--primary) !important;
   }
-  /* Old mint tokens, remapped to the new green language. */
+
+  .text-white\/15,
+  .text-white\/20,
+  .text-white\/25 {
+    color: #8f8777 !important;
+  }
+
+  /* Old green / neutral literals, remapped. */
+  .bg-\[\#f2fbe8\] {
+    background-color: #fff1a8 !important;
+  }
+  .text-\[\#3f8a00\] {
+    color: #08717d !important;
+  }
+  .text-\[\#afafaf\] {
+    color: #6b6559 !important;
+  }
+  .text-\[\#1cb0f6\] {
+    color: #08717d !important;
+  }
+  .text-\[\#58cc02\] {
+    color: var(--primary) !important;
+  }
+  .bg-\[\#58cc02\] {
+    background-color: var(--primary) !important;
+  }
+  .bg-\[\#e5e5e5\] {
+    background-color: #efe7d2 !important;
+  }
+  .bg-\[\#eefbd9\],
+  .bg-\[\#eafbd9\] {
+    background-color: #ddf7fa !important;
+  }
+  .bg-\[\#fff4cc\] {
+    background-color: #ffe97a !important;
+  }
+  .text-\[\#8a6a00\] {
+    color: #101012 !important;
+  }
+
+  /* Old mint oklch tokens, remapped to cyan. */
   .bg-\[oklch\(0\.75_0\.18_155\)\] {
-    background-color: #58cc02 !important;
+    background-color: #1fc8dc !important;
   }
   .bg-\[oklch\(0\.75_0\.18_155\)\]\/20 {
-    background-color: #eafbd9 !important;
+    background-color: #ddf7fa !important;
   }
   .bg-\[oklch\(0\.75_0\.18_155\)\]\/10 {
-    background-color: #eefbd9 !important;
+    background-color: #ddf7fa !important;
   }
   .border-\[oklch\(0\.75_0\.18_155\)\]\/35 {
-    border-color: #b8e986 !important;
+    border-color: #8fe3ec !important;
   }
   .text-\[oklch\(0\.85_0\.14_155\)\],
   .text-\[oklch\(0\.78_0\.16_155\)\],
-  .text-\[oklch\(0\.8_0\.18_155\)\] {
-    color: #3f8a00 !important;
+  .text-\[oklch\(0\.8_0\.18_155\)\],
+  .text-\[oklch\(0\.75_0\.18_155\)\] {
+    color: #08717d !important;
   }
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #d8d8d8 transparent;
+  scrollbar-color: #101012 transparent;
 }

@@ -15,7 +15,7 @@ function Confetti({ count = 56 }: { count?: number }) {
         id: i,
         x: Math.random() * 100,
         delay: Math.random() * 2.4,
-        color: ["#58CC02", "#FFC800", "#1CB0F6", "#CE82FF", "#FF9600"][i % 5],
+        color: ["#E5232E", "#1FC8DC", "#FFD400", "#101012", "#FFFFFF"][i % 5],
         size: 4 + Math.random() * 6,
         dur: 3.4 + Math.random() * 3,
       })),
@@ -80,8 +80,8 @@ export function Final() {
       {youWon && <Confetti />}
 
       <div className="relative z-10 shrink-0 text-center">
-        <div className="eyebrow text-primary">Game over</div>
-        <h1 className="mt-1 font-display text-3xl font-black tracking-tight sm:text-4xl">
+        <div className="eyebrow text-ink">Game over</div>
+        <h1 className="mt-1 font-display text-[1.9rem] font-extrabold leading-[1.12] sm:text-4xl">
           {you ? (youWon ? "You take the final call" : "The final call") : "The final call"}
         </h1>
         {winner && winner.tokens === 0 && (
@@ -89,7 +89,7 @@ export function Final() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-muted-foreground sm:text-sm"
+            className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-bold text-ink shadow-[0_2px_0_#101012] sm:text-sm"
           >
             No tokens scored this game.
           </motion.div>
@@ -99,10 +99,10 @@ export function Final() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--warning)]/35 bg-[var(--warning)]/[0.1] px-3.5 py-1.5"
+            className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-[#fff1a8] px-4 py-2 shadow-[0_2px_0_#101012]"
           >
-            <Crown className="h-3.5 w-3.5 text-[var(--warning)]" />
-            <span className="text-xs font-semibold sm:text-sm">
+            <Crown className="h-4 w-4 text-ink" fill="#FFD400" strokeWidth={2.5} />
+            <span className="text-xs font-bold text-ink sm:text-sm">
               {winner.id === youId
                 ? youWon
                   ? `You win with ${winner.tokens} token${winner.tokens === 1 ? "" : "s"}`
@@ -115,8 +115,21 @@ export function Final() {
 
       <div className="relative z-10 mt-3 grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="flex min-h-0 flex-col gap-3">
-          <div className="panel flex min-h-0 flex-1 items-end justify-center overflow-hidden px-4 pb-5 pt-4">
-            <Podium players={players} />
+          <div className="panel relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 pb-8 pt-12">
+            <span className="pointer-events-none absolute left-5 top-5 font-label text-[10px] uppercase tracking-[0.16em] text-ink/60">
+              The podium
+            </span>
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70"
+              style={{ background: "radial-gradient(circle, rgba(255,212,0,0.34) 0%, rgba(255,212,0,0.16) 48%, rgba(255,255,255,0) 70%)" }}
+              aria-hidden="true"
+            />
+            <span className="pointer-events-none absolute -right-3 bottom-4 select-none font-display text-[6.5rem] leading-none text-ink/[0.05]" aria-hidden="true">
+              1
+            </span>
+            <div className="relative z-10 w-full">
+              <Podium players={players} />
+            </div>
           </div>
 
           <div className="grid shrink-0 grid-cols-3 gap-2">
@@ -125,9 +138,9 @@ export function Final() {
               { label: "Your tokens", value: you?.tokens ?? 0 },
               { label: "Your finish", value: yourRank > 0 ? `#${yourRank}` : "n/a" },
             ].map((s) => (
-              <div key={s.label} className="panel-flat px-2 py-2 text-center">
-                <div className="font-display text-lg font-bold leading-none">{s.value}</div>
-                <div className="mt-1 text-[9px] uppercase tracking-[0.16em] text-muted-foreground">
+              <div key={s.label} className="rounded-2xl border-2 border-ink bg-white px-2 py-2.5 text-center shadow-[0_2px_0_#101012]">
+                <div className="font-display text-2xl font-bold leading-none">{s.value}</div>
+                <div className="mt-1.5 font-label text-[9px] uppercase tracking-[0.12em] text-ink/65">
                   {s.label}
                 </div>
               </div>
@@ -138,7 +151,7 @@ export function Final() {
         <div className="flex min-h-0 flex-col gap-3">
           <div className="flex shrink-0 items-center gap-2">
             <Trophy className="h-4 w-4 text-primary" />
-            <span className="eyebrow">Full standings</span>
+            <span className="eyebrow text-ink">Full standings</span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <Leaderboard players={players} youId={youId} compact />
@@ -149,7 +162,7 @@ export function Final() {
               <button
                 onClick={handlePlayAgain}
                 disabled={restarting}
-                className="inline-flex items-center gap-2 rounded-full bg-primary-gradient px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.14em] text-primary-foreground shadow-lock disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary-gradient px-5 py-3 font-display text-[13px] font-bold uppercase tracking-[0.06em] text-primary-foreground disabled:opacity-60"
               >
                 {restarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
                 Play again
@@ -157,13 +170,13 @@ export function Final() {
             ) : null}
             <Link
               to="/leaderboard"
-              className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-primary transition-colors hover:bg-primary/20"
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-ink bg-[#fff1a8] px-5 py-3 font-display text-[13px] font-bold uppercase tracking-[0.06em] text-ink shadow-[0_3px_0_#101012] transition-colors hover:bg-[#ffe97a] active:translate-y-[2px] active:shadow-[0_1px_0_#101012]"
             >
               <Trophy className="h-4 w-4" /> The board
             </Link>
             <button
               onClick={resetGame}
-              className="inline-flex items-center gap-2 rounded-full border border-white/12 px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-white/[0.05]"
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-ink bg-white px-5 py-3 font-display text-[13px] font-bold uppercase tracking-[0.06em] text-ink shadow-[0_3px_0_#101012] transition-colors hover:bg-[#fff6d6] active:translate-y-[2px] active:shadow-[0_1px_0_#101012]"
             >
               <Home className="h-4 w-4" /> Back home
             </button>

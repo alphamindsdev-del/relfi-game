@@ -27,28 +27,38 @@ export function Podium({ players }: { players: Player[] }) {
             <div className="relative">
               <Avatar name={p.name} hue={p.avatarHue} size={rank === 1 ? 60 : 46} />
               {rank === 1 && (
-                <Crown className="absolute -top-5 left-1/2 h-6 w-6 -translate-x-1/2" style={{ color: "#FFC800" }} fill="#FFC800" />
+                <Crown className="absolute -top-5 left-1/2 h-6 w-6 -translate-x-1/2 text-ink" fill="#FFD400" strokeWidth={2.5} />
               )}
-              {rank === 2 && <Medal className="absolute -top-3 -right-2 h-5 w-5 text-slate-300" />}
-              {rank === 3 && <Medal className="absolute -top-3 -right-2 h-5 w-5" style={{ color: "#CD7F32" }} />}
+              {rank === 2 && (
+                <span className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full border-2 border-ink bg-[#D9DEE7] text-ink">
+                  <Medal className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </span>
+              )}
+              {rank === 3 && (
+                <span className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full border-2 border-ink bg-[#F0B486] text-ink">
+                  <Medal className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </span>
+              )}
             </div>
             <div className="max-w-full text-center">
-              <div className="line-clamp-2 break-words font-display text-xs font-bold sm:text-sm md:text-base">
+              <div className="line-clamp-2 break-words font-display text-[13px] font-bold leading-tight sm:text-sm md:text-base">
                 {p.name}
               </div>
-              <TokenCounter value={p.tokens} size="sm" />
+              <div className="mt-1 flex justify-center">
+                <TokenCounter value={p.tokens} size="sm" />
+              </div>
             </div>
             <div
-              className="w-full rounded-t-2xl"
+              className="w-full rounded-t-2xl border-2 border-b-0 border-ink"
               style={{
                 height: heightFor(rank),
-                background: rank === 1 ? "#58cc02" : "#f7f7f7",
-                borderTop: rank === 1 ? "none" : "2px solid #e5e5e5",
+                background: rank === 1 ? "#E5232E" : "#F7F2E6",
+                boxShadow: "inset 0 -8px 0 rgba(16,16,18,0.10)",
               }}
             >
               <div
-                className="grid h-full place-items-center font-display text-3xl font-extrabold"
-                style={{ color: rank === 1 ? "#ffffff" : "#c9c9c9" }}
+                className="grid h-full place-items-center font-display text-4xl"
+                style={{ color: rank === 1 ? "#ffffff" : "#101012" }}
               >
                 {rank}
               </div>

@@ -2,16 +2,11 @@ import { motion } from "framer-motion";
 import {
   AlertCircle,
   Check,
-  Clock,
+  ChevronDown,
   Copy,
-  Crown,
-  Eye,
   LogOut,
   Play,
-  Timer,
-  Users,
-  Wifi,
-  WifiOff,
+  Radio,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGame } from "../state/store";
@@ -22,10 +17,10 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { sfx } from "../audio/sound";
 import { relfiSocket } from "../lib/ws";
 
-const MODE_META: Record<string, { label: string; min: number; blurb: string }> = {
-  solo: { label: "Solo", min: 1, blurb: "You alone against the pattern" },
-  seer_skeptic: { label: "Seer & Skeptic", min: 2, blurb: "Two players, one clue, one doubter" },
-  multiplayer_seer: { label: "Party of Seers", min: 3, blurb: "3 to 6 players, one Seer per round" },
+const MODE_META: Record<string, { label: string; min: number }> = {
+  solo: { label: "Solo", min: 1 },
+  seer_skeptic: { label: "Seer & Skeptic", min: 2 },
+  multiplayer_seer: { label: "Party of Seers", min: 3 },
 };
 
 const TIMERS = [20, 30, 45, 60, 90];
@@ -58,6 +53,7 @@ export function Lobby() {
 
   const [dismissedError, setDismissedError] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [broadcastCopied, setBroadcastCopied] = useState(false);
 
   useEffect(() => {
     if (error) setDismissedError(false);
@@ -74,221 +70,232 @@ export function Lobby() {
   const startHint = !connected
     ? "Reconnecting…"
     : need > 0
-      ? `Need ${need} more player${need === 1 ? "" : "s"}`
+      ? `Waiting for ${need} more player${need === 1 ? "" : "s"}`
       : !nonHostReady && mode !== "solo"
-        ? "Waiting for everyone to ready up"
-        : "Start the game";
+        ? "Waiting for everyone to get ready"
+        : "";
+
+  const settingsLine = `${timerSeconds}s round · ${maxRounds > 0 ? `${maxRounds} rounds` : "deck length"}`;
+
+  function copyBroadcast() {
+    const url = `${window.location.origin}/broadcast/${roomCode}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      sfx.correct();
+      setBroadcastCopied(true);
+      setTimeout(() => setBroadcastCopied(false), 1800);
+    });
+  }
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-4 pb-24 pt-[4rem] md:h-[100dvh] md:px-6 md:pb-2">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col px-4 pb-32 pt-[4.75rem] md:px-6 md:pb-6">
+      <div className="flex shrink-0 items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-black tracking-tight md:text-4xl">
-            Get everyone in
-          </h1>
-          <div className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
-            <span className={`inline-flex h-1.5 w-1.5 rounded-full ${connected ? "bg-[#58cc02]" : "bg-[var(--warning)]"}`} />
+          <h1 className="font-display text-[1.8rem] font-extrabold leading-[1.05] sm:text-4xl">Get everyone in</h1>
+          <p className="mt-2 text-sm font-medium text-foreground/70">
             {connected ? "Room is open. Share the code." : "Connecting to the room…"}
-          </div>
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px] text-muted-foreground">
-            {connected ? <Wifi className="h-3.5 w-3.5 text-[oklch(0.75_0.18_155)]" /> : <WifiOff className="h-3.5 w-3.5 text-[var(--warning)]" />}
-            {connected ? "Live" : "Connecting"}
-          </span>
+        <div className="flex shrink-0 items-center gap-2">
+          {isHost && (
+            <button
+              type="button"
+              onClick={copyBroadcast}
+              title={broadcastCopied ? "Broadcast link copied" : "Copy broadcast link"}
+              aria-label="Copy broadcast link"
+              className="glass-panel grid h-10 w-10 place-items-center rounded-full text-ink transition-colors hover:bg-[#fff1a8]"
+            >
+              {broadcastCopied ? (
+                <Check className="h-4 w-4 text-[#08717d]" />
+              ) : (
+                <Radio className="h-4 w-4" />
+              )}
+            </button>
+          )}
           <button
+            type="button"
             onClick={() => setConfirmLeave(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+            title="Leave room"
+            aria-label="Leave room"
+            className="glass-panel grid h-10 w-10 place-items-center rounded-full text-ink transition-colors hover:border-destructive hover:text-destructive"
           >
-            <LogOut className="h-3.5 w-3.5" /> Leave
+            <LogOut className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <div className="mt-3 grid shrink-0 gap-3 lg:grid-cols-[1.3fr_1fr]">
-        <RoomCodeDisplay code={roomCode} />
-
-        <div className="panel flex flex-col justify-between gap-3 p-3.5 sm:p-4">
-          <div>
-            <div className="eyebrow">This game</div>
-            <div className="mt-1 font-display text-xl font-bold">{meta.label}</div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[13px]">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Timer className="h-4 w-4 text-primary" />
-                <span>{timerSeconds}s / round</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Clock className="h-4 w-4 text-primary" />
-                <span>{maxRounds > 0 ? `${maxRounds} rounds` : "Deck length"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Users className="h-4 w-4 text-primary" />
-                <span>{players.length} in room</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Crown className="h-4 w-4 text-primary" />
-                <span>{players.find((p) => p.id === hostUserId)?.name ?? "Host"}</span>
-              </div>
-            </div>
-          </div>
-
-          {isHost ? (
-            <div className="space-y-2 border-t border-white/8 pt-3">
-              <div>
-                <div className="eyebrow mb-1.5">Round timer</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {TIMERS.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => {
-                        if (sfx) sfx.tick();
-                        hostSetTimer(t);
-                      }}
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition ${
-                        timerSeconds === t
-                          ? "border-primary/60 bg-primary/15 text-primary"
-                          : "border-white/8 text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {t}s
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <div className="eyebrow mb-1.5">Rounds</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {ROUNDS.map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => {
-                        if (sfx) sfx.tick();
-                        hostSetMaxRounds(r);
-                      }}
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition ${
-                        maxRounds === r
-                          ? "border-primary/60 bg-primary/15 text-primary"
-                          : "border-white/8 text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
       {error && !dismissedError && (
-        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+        <div className="mt-4 flex items-center gap-2 rounded-2xl border-2 border-ink bg-white p-3 text-sm font-bold text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span className="flex-1">{error}</span>
           <button
             onClick={() => setDismissedError(true)}
-            className="text-[10px] font-semibold uppercase tracking-widest hover:underline"
+            className="font-label text-[10px] uppercase tracking-[0.08em] hover:underline"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      <div className="mt-3 flex min-h-0 flex-1 flex-col">
-        <div className="mb-2 flex shrink-0 items-center gap-2">
-          <Users className="h-4 w-4 text-primary" />
-          <span className="eyebrow">Seats</span>
-          <span className="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-            {players.length}
-          </span>
-        </div>
+      <div className="mt-5 flex flex-col gap-3">
+        <RoomCodeDisplay code={roomCode} />
 
-        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
-          {players.map((p, i) => {
-            const isYou = !!user && p.id === user.id;
-            const isHostPlayer = p.id === hostUserId;
-            return (
-              <motion.div
-                key={p.id}
-                layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04 }}
-                className={`panel relative overflow-hidden p-2.5 ${
-                  isYou ? "ring-1 ring-primary/40" : ""
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Avatar name={p.name} hue={p.avatarHue} size={32} connected={p.connected} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold">{p.name}</span>
-                      {isHostPlayer && <Crown className="h-3 w-3 shrink-0 text-[var(--warning)]" />}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[10px] uppercase tracking-widest">
-                      {p.ready ? (
-                        <span className="text-[oklch(0.78_0.16_155)]">Ready</span>
-                      ) : p.connected ? (
-                        <span className="text-muted-foreground">Getting ready</span>
-                      ) : (
-                        <span className="text-[var(--warning)]">Offline</span>
-                      )}
-                      {isYou && <span className="text-primary">· you</span>}
-                    </div>
+        <div className="panel px-4 py-3">
+          {isHost ? (
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="font-display text-lg leading-none">{meta.label}</span>
+                  <span className="font-label text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
+                    {settingsLine}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1 font-label text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+                  Settings
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+                </span>
+              </summary>
+              <div className="mt-4 grid gap-4 border-t-2 border-ink/10 pt-3 sm:grid-cols-2">
+                <div>
+                  <div className="eyebrow mb-2">Round timer</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TIMERS.map((t) => (
+                      <button
+                        key={t}
+                        onClick={() => {
+                          sfx.tick();
+                          hostSetTimer(t);
+                        }}
+                        className={`rounded-lg border-2 px-2.5 py-1 font-label text-[11px] transition-colors ${
+                          timerSeconds === t
+                            ? "border-primary bg-[#fff1a8] text-ink"
+                            : "border-ink/20 text-muted-foreground hover:bg-[#fff6d6]"
+                        }`}
+                      >
+                        {t}s
+                      </button>
+                    ))}
                   </div>
                 </div>
-                {p.ready && (
-                  <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-[oklch(0.75_0.18_155)]/20">
-                    <Check className="h-2.5 w-2.5 text-[oklch(0.8_0.18_155)]" />
-                  </span>
-                )}
-              </motion.div>
-            );
-          })}
-
-          {Array.from({ length: Math.max(0, meta.min - players.length) }).map((_, i) => (
-            <div
-              key={`empty-${i}`}
-              className="grid place-items-center rounded-2xl border border-dashed border-white/10 p-2.5 text-[11px] text-muted-foreground/60"
-            >
-              Waiting for a player
+                <div>
+                  <div className="eyebrow mb-2">Rounds</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ROUNDS.map((r) => (
+                      <button
+                        key={r}
+                        onClick={() => {
+                          sfx.tick();
+                          hostSetMaxRounds(r);
+                        }}
+                        className={`rounded-lg border-2 px-2.5 py-1 font-label text-[11px] transition-colors ${
+                          maxRounds === r
+                            ? "border-primary bg-[#fff1a8] text-ink"
+                            : "border-ink/20 text-muted-foreground hover:bg-[#fff6d6]"
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </details>
+          ) : (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="font-display text-lg leading-none">{meta.label}</span>
+              <span className="font-label text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
+                {settingsLine}
+              </span>
             </div>
-          ))}
+          )}
         </div>
       </div>
 
-      <BroadcastLink roomCode={roomCode} />
+      <div className="mt-5 grid grid-cols-2 content-start gap-2 sm:grid-cols-3">
+        {players.map((p, i) => {
+          const isYou = !!user && p.id === user.id;
+          return (
+            <motion.div
+              key={p.id}
+              layout
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.04 }}
+              className={`flex min-w-0 items-center gap-2 rounded-2xl border-2 bg-white px-2.5 py-2.5 shadow-[0_3px_0_#101012] sm:gap-2.5 sm:px-3 ${
+                isYou ? "border-primary" : "border-ink"
+              }`}
+            >
+              <Avatar name={p.name} hue={p.avatarHue} size={32} connected={p.connected} />
+              <div className="min-w-0 flex-1">
+                <div className="break-words text-[13px] font-bold leading-tight sm:text-sm">{p.name}</div>
+                <div className="mt-0.5 font-label text-[9px] uppercase tracking-[0.08em] text-muted-foreground">
+                  {isYou ? "You" : p.ready ? "Ready" : p.connected ? "Getting ready" : "Offline"}
+                </div>
+              </div>
+              {p.ready && (
+                <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 border-ink bg-[#1fc8dc] text-ink sm:h-5 sm:w-5">
+                  <Check className="h-2.5 w-2.5 sm:h-3 sm:w-3" strokeWidth={3.5} />
+                </span>
+              )}
+            </motion.div>
+          );
+        })}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-[#e5e5e5] bg-white px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-3 md:static md:z-auto md:mt-3 md:shrink-0 md:border-t-0 md:px-0 md:pb-0 md:pt-0">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-2.5">
-          <button
-            onClick={() => {
-              sfx.select();
-              playerReady();
-            }}
-            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 font-display text-sm font-extrabold uppercase tracking-[0.04em] transition-colors ${
-              youReady
-                ? "border-[#b8e986] bg-[#eefbd9] text-[#3f8a00]"
-                : "border-[#e5e5e5] text-[#1cb0f6] hover:bg-[#f7f7f7]"
-            }`}
+        {Array.from({ length: Math.max(0, meta.min - players.length) }).map((_, i) => (
+          <div
+            key={`empty-${i}`}
+            className="grid min-h-[62px] place-items-center rounded-2xl border-2 border-dashed border-ink/30 p-2.5 text-[11px] font-bold text-foreground/50"
           >
-            {youReady ? <Check className="h-4 w-4" /> : null}
-            {youReady ? "You're ready" : "Ready up"}
-          </button>
-          <button
-            onClick={() => {
-              if (!canStart) return;
-              sfx.start();
-              hostStartGame();
-            }}
-            disabled={!canStart}
-            title={isHost ? startHint : "Only the host can start"}
-            className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-4 py-3 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:cursor-not-allowed disabled:bg-[#e5e5e5] disabled:text-[#afafaf] disabled:shadow-none"
-          >
-            <Play className="h-4 w-4" fill="currentColor" />
-            {isHost ? startHint : "Waiting for the host"}
-          </button>
+            Open seat
+          </div>
+        ))}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:sticky md:bottom-auto md:z-auto md:mt-auto md:border-t-0 md:bg-transparent md:px-0 md:pb-0 md:pt-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+          {isHost ? (
+            <>
+              {!canStart && startHint && (
+                <p className="text-center text-xs font-bold text-foreground/75">{startHint}</p>
+              )}
+              <button
+                onClick={() => {
+                  if (!canStart) return;
+                  sfx.start();
+                  hostStartGame();
+                }}
+                disabled={!canStart}
+                title={canStart ? "Start the game" : startHint}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-4 font-display text-base font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:cursor-not-allowed disabled:border-ink/20 disabled:bg-[#efe7d2] disabled:text-[#6b6559] disabled:opacity-100 disabled:shadow-none sm:text-lg"
+              >
+                <Play className="h-5 w-5" fill="currentColor" />
+                Start game
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => {
+                if (youReady) return;
+                sfx.select();
+                playerReady();
+              }}
+              disabled={youReady}
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 font-display text-[15px] font-bold uppercase tracking-[0.04em] transition-colors sm:text-base ${
+                youReady
+                  ? "cursor-default border-2 border-[#8fe3ec] bg-[#ddf7fa] text-[#08717d]"
+                  : "bg-primary-gradient text-primary-foreground"
+              }`}
+            >
+              {youReady ? (
+                <>
+                  <Check className="h-5 w-5" strokeWidth={3} />
+                  You're ready. Waiting for the host.
+                </>
+              ) : (
+                "Ready up"
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -302,32 +309,6 @@ export function Lobby() {
         }}
         onCancel={() => setConfirmLeave(false)}
       />
-    </div>
-  );
-}
-
-function BroadcastLink({ roomCode }: { roomCode: string }) {
-  const [copied, setCopied] = useState(false);
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const broadcastUrl = `${origin}/broadcast/${roomCode}`;
-
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/[0.06] px-3 py-2">
-      <Eye className="h-4 w-4 shrink-0 text-primary" />
-      <div className="min-w-0 flex-1 text-xs font-semibold">Broadcast view</div>
-      <button
-        onClick={() => {
-          navigator.clipboard?.writeText(broadcastUrl).then(() => {
-            sfx.correct();
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1800);
-          });
-        }}
-        className="inline-flex items-center gap-1.5 rounded-full border border-white/12 px-3 py-1.5 text-[11px] font-semibold hover:bg-white/[0.04]"
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
-        {copied ? "Link copied" : "Copy link"}
-      </button>
     </div>
   );
 }

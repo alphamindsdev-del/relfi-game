@@ -34,10 +34,11 @@ const PLAY_MODES: {
   note: string;
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   color: string;
+  ink: string;
 }[] = [
-  { id: "solo", label: "Solo", note: "1 player", Icon: User, color: "#FFC800" },
-  { id: "bots", label: "With bots", note: "4 players", Icon: Bot, color: "#CE82FF" },
-  { id: "friends", label: "With friends", note: "2 to 6", Icon: Users, color: "#58CC02" },
+  { id: "solo", label: "Solo", note: "1 player", Icon: User, color: "#FFD400", ink: "#101012" },
+  { id: "bots", label: "With bots", note: "4 players", Icon: Bot, color: "#1FC8DC", ink: "#101012" },
+  { id: "friends", label: "With friends", note: "2 to 6", Icon: Users, color: "#E5232E", ink: "#FFFFFF" },
 ];
 
 const TIMER_PRESETS = [20, 30, 45, 60, 90];
@@ -234,11 +235,15 @@ export function Landing() {
           transition={{ duration: 0.5 }}
           className="min-w-0"
         >
-          <h1 className="max-w-md font-display text-[2.5rem] leading-[1.05] sm:text-[3rem] lg:max-w-lg lg:text-[3.5rem]">
+          <div className="mb-4 inline-flex items-center gap-2 font-label text-[11px] uppercase tracking-[0.12em] text-ink">
+            <span className="h-2.5 w-2.5 border-2 border-ink bg-primary" />
+            Insight Games
+          </div>
+          <h1 className="max-w-xl font-display text-[2.35rem] font-extrabold leading-[1.08] tracking-[-0.035em] sm:text-[2.9rem] lg:text-[3.3rem]">
             Read the room.
-            <span className="block text-primary">Spot the Seer.</span>
+            <span className="block text-primary [text-shadow:0.055em_0.055em_0_#1FC8DC]">Spot the Seer.</span>
           </h1>
-          <p className="mt-5 max-w-sm text-base font-semibold leading-relaxed text-muted-foreground sm:text-lg">
+          <p className="mt-4 max-w-md text-[15px] font-medium leading-relaxed text-foreground/75 sm:text-base lg:text-[17px]">
             One clue. One bluff. Lock your answer and take the tokens.
           </p>
         </motion.div>
@@ -254,7 +259,7 @@ export function Landing() {
             <div className="flex flex-col gap-3">
               <button
                 onClick={openPlay}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-5 py-4 font-display text-base font-extrabold uppercase tracking-[0.06em] text-primary-foreground"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-5 py-4 font-display text-[17px] font-bold uppercase tracking-[0.04em] text-primary-foreground sm:text-lg"
               >
                 <Play className="h-5 w-5" fill="currentColor" />
                 Play
@@ -265,14 +270,14 @@ export function Landing() {
                   sfx.click();
                   setPanel("join");
                 }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#e5e5e5] px-5 py-3.5 font-display text-sm font-extrabold uppercase tracking-[0.06em] text-[#1cb0f6] transition-colors hover:bg-[#f7f7f7] active:translate-y-[2px]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-white px-5 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-ink transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] sm:text-base"
               >
                 <LogIn className="h-4 w-4" />
                 Join with a code
               </button>
               <Link
                 to="/leaderboard"
-                className="mt-1 inline-flex items-center justify-center gap-1.5 py-1 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
+                className="mt-1 inline-flex items-center justify-center gap-1.5 py-1 font-label text-[11px] uppercase tracking-[0.08em] text-ink underline decoration-primary decoration-2 underline-offset-4 transition-colors hover:text-primary"
               >
                 <Trophy className="h-4 w-4" />
                 Token board
@@ -297,20 +302,20 @@ export function Landing() {
                       }}
                       className={`flex flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3.5 transition-colors active:translate-y-[2px] ${
                         active
-                          ? "border-primary bg-[#f2fbe8]"
-                          : "border-[#e5e5e5] bg-white hover:bg-[#f7f7f7]"
+                          ? "border-primary bg-[#fff1a8]"
+                          : "border-ink bg-white hover:bg-[#fff6d6]"
                       }`}
                     >
                       <span
-                        className="grid h-9 w-9 place-items-center rounded-xl"
-                        style={{ background: `${m.color}22`, color: m.color }}
+                        className="grid h-9 w-9 place-items-center rounded-xl border-2 border-ink shadow-[2px_2px_0_#101012]"
+                        style={{ background: m.color, color: m.ink }}
                       >
                         <m.Icon className="h-4 w-4" strokeWidth={2.5} />
                       </span>
-                      <span className="font-display text-[11px] font-extrabold uppercase tracking-[0.04em]">
+                      <span className="font-label text-[10px] uppercase tracking-[0.03em]">
                         {m.label}
                       </span>
-                      <span className="text-[10px] font-bold text-muted-foreground">{m.note}</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">{m.note}</span>
                     </button>
                   );
                 })}
@@ -338,7 +343,7 @@ export function Landing() {
                             sfx.select();
                             setSelectedDeckId(e.target.value);
                           }}
-                          className="w-full appearance-none rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 py-3 pr-10 font-display text-sm font-extrabold outline-none focus:border-primary"
+                          className="w-full appearance-none rounded-xl border-2 border-ink bg-white px-4 py-3 pr-10 text-sm font-semibold outline-none focus:border-primary"
                         >
                           {decks.map((d) => (
                             <option key={d.id} value={d.id}>
@@ -365,10 +370,10 @@ export function Landing() {
                             sfx.tick();
                             setFriendMode(f.id);
                           }}
-                          className={`flex-1 rounded-xl border-2 px-2 py-2 text-xs font-extrabold transition-colors ${
+                          className={`flex-1 rounded-xl border-2 px-2 py-2 font-label text-[10px] uppercase tracking-[0.04em] transition-colors ${
                             friendMode === f.id
-                              ? "border-primary bg-[#f2fbe8] text-[#3f8a00]"
-                              : "border-[#e5e5e5] text-muted-foreground hover:bg-[#f7f7f7]"
+                              ? "border-primary bg-[#fff1a8] text-ink"
+                              : "border-ink/20 text-muted-foreground hover:bg-[#fff6d6]"
                           }`}
                         >
                           {f.label}
@@ -377,8 +382,8 @@ export function Landing() {
                     </div>
                   )}
 
-                  <details className="rounded-2xl border-2 border-[#e5e5e5] px-4 py-3">
-                    <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+                  <details className="rounded-xl border-2 border-ink bg-[#fffdf5] px-4 py-3">
+                    <summary className="flex cursor-pointer list-none items-center justify-between font-label text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
                       Game settings
                       <ChevronDown className="h-4 w-4" />
                     </summary>
@@ -393,10 +398,10 @@ export function Landing() {
                                 sfx.tick();
                                 setTimerSeconds(t);
                               }}
-                              className={`rounded-lg border-2 px-2.5 py-1.5 font-mono text-xs transition-colors ${
+                              className={`rounded-lg border-2 px-2.5 py-1.5 font-label text-[11px] transition-colors ${
                                 timerSeconds === t
-                                  ? "border-primary bg-[#f2fbe8] text-[#3f8a00]"
-                                  : "border-[#e5e5e5] text-muted-foreground hover:bg-[#f7f7f7]"
+                                  ? "border-primary bg-[#fff1a8] text-ink"
+                                  : "border-ink/20 text-muted-foreground hover:bg-white"
                               }`}
                             >
                               {t}s
@@ -414,10 +419,10 @@ export function Landing() {
                                 sfx.tick();
                                 setGameRounds(r);
                               }}
-                              className={`rounded-lg border-2 px-2.5 py-1.5 font-mono text-xs transition-colors ${
+                              className={`rounded-lg border-2 px-2.5 py-1.5 font-label text-[11px] transition-colors ${
                                 gameRounds === r
-                                  ? "border-primary bg-[#f2fbe8] text-[#3f8a00]"
-                                  : "border-[#e5e5e5] text-muted-foreground hover:bg-[#f7f7f7]"
+                                  ? "border-primary bg-[#fff1a8] text-ink"
+                                  : "border-ink/20 text-muted-foreground hover:bg-white"
                               }`}
                             >
                               {r}
@@ -428,12 +433,12 @@ export function Landing() {
                     </div>
                   </details>
 
-                  {authError && <p className="text-xs text-destructive">{authError}</p>}
+                  {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
 
                   <button
                     onClick={startGame}
                     disabled={!selectedDeckId || loading}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-4 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-4 font-display text-base font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50 sm:text-lg"
                   >
                     {loading ? (
                       <Loader2 className="h-5 w-5 animate-spin" />
@@ -460,13 +465,13 @@ export function Landing() {
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))}
                 placeholder="ABC42"
-                className="w-full rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 py-5 text-center font-mono text-4xl tracking-[0.5em] outline-none transition-colors focus:border-primary"
+                className="font-code w-full rounded-2xl border-2 border-ink bg-white px-4 py-5 text-center text-4xl tracking-[0.4em] outline-none transition-colors placeholder:text-ink/20 focus:border-primary"
               />
               {joinError && <p className="text-xs text-destructive">{joinError}</p>}
               <button
                 type="submit"
                 disabled={code.length !== 5 || loading}
-                className="rounded-2xl bg-primary-gradient px-6 py-4 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50"
+                className="rounded-2xl bg-primary-gradient px-6 py-4 font-display text-base font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50"
               >
                 {loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : "Enter room"}
               </button>
@@ -496,11 +501,11 @@ export function Landing() {
                   required
                 />
               </Field>
-              {authError && <p className="text-xs text-destructive">{authError}</p>}
+              {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
               <button
                 type="submit"
                 disabled={authLoading}
-                className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
+                className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
               >
                 {authLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
                 Sign in
@@ -543,11 +548,11 @@ export function Landing() {
                   required
                 />
               </Field>
-              {authError && <p className="text-xs text-primary">{authError}</p>}
+              {authError && <p className="text-xs font-bold text-[#08717d]">{authError}</p>}
               <button
                 type="submit"
                 disabled={!email}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50"
               >
                 <Send className="h-4 w-4" /> Send link
               </button>
@@ -588,11 +593,11 @@ export function Landing() {
                   minLength={8}
                 />
               </Field>
-              {authError && <p className="text-xs text-destructive">{authError}</p>}
+              {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
               <button
                 type="submit"
                 disabled={authLoading}
-                className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
+                className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
               >
                 {authLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
                 Create account
@@ -630,12 +635,12 @@ export function Landing() {
             >
               <PanelHeader title="Your profile" onBack={() => setPanel("idle")} />
               <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f2fbe8] text-primary">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-ink bg-cyan-brand text-ink">
                   <Check className="h-5 w-5" strokeWidth={3} />
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-extrabold">{user.display_name}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  <div className="truncate text-sm font-bold">{user.display_name}</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                     {user.role === "admin" ? "Admin account" : "Signed in"}
                   </div>
                 </div>
@@ -661,11 +666,11 @@ export function Landing() {
                 />
               </Field>
               {profileError && <p className="text-xs text-destructive">{profileError}</p>}
-              {profileSuccess && <p className="text-xs text-primary">{profileSuccess}</p>}
+              {profileSuccess && <p className="text-xs font-bold text-[#08717d]">{profileSuccess}</p>}
               <button
                 type="submit"
                 disabled={profileLoading}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-base font-extrabold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
               >
                 {profileLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Settings className="h-4 w-4" />}
                 Save changes
@@ -691,6 +696,17 @@ export function Landing() {
           )}
         </motion.div>
       </div>
+      <footer className="mx-auto mt-6 w-full max-w-5xl pb-1 text-center text-[10px] font-medium leading-relaxed text-ink/55">
+        Music: “Funky Gameplay” by Eric Matyas ·{" "}
+        <a
+          href="https://soundimage.org/action/"
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-ink/30 underline-offset-2 transition-colors hover:text-ink"
+        >
+          soundimage.org
+        </a>
+      </footer>
     </div>
   );
 }
@@ -701,12 +717,12 @@ function PanelHeader({ title, onBack }: { title: string; onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#e5e5e5] text-muted-foreground transition-colors hover:text-foreground"
+        className="grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-white text-ink transition-colors hover:bg-[#fff1a8]"
         aria-label="Back"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="h-4 w-4" />
       </button>
-      <h2 className="font-display text-xl font-extrabold">{title}</h2>
+      <h2 className="font-display text-[1.65rem] font-bold">{title}</h2>
     </div>
   );
 }

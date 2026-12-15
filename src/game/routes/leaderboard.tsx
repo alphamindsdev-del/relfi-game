@@ -24,7 +24,11 @@ const TIERS = [
   { name: "Oracle", min: 150 },
 ];
 
-const MEDALS = ["#F2C94C", "#C7CED8", "#D08A4E"];
+const MEDALS = [
+  { bg: "#FFD400", ink: "#101012" },
+  { bg: "#D9DEE7", ink: "#101012" },
+  { bg: "#F0B486", ink: "#101012" },
+];
 
 function tierOf(tokens: number) {
   let index = 0;
@@ -85,39 +89,45 @@ function LeaderboardPage() {
   const me = data?.me ?? null;
 
   return (
-    <div className="relfi-root min-h-[100dvh] bg-hero">
-      <header className="sticky top-0 z-20 border-b border-white/8 bg-background/75 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3">
+    <div className="relfi-root min-h-[100dvh] bg-hero text-ink">
+      <header className="sticky top-0 z-20 border-b-2 border-ink bg-sun/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-white px-3.5 py-2 font-label text-[10px] uppercase tracking-[0.08em] text-ink shadow-[0_2px_0_#101012] transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] active:shadow-none"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Home
           </Link>
-          <div className="font-display text-sm font-bold tracking-[0.18em]">REL·FI</div>
+          <span className="wordmark text-2xl">REL·FI</span>
           <button
             onClick={() => {
               setLoading(true);
-              api.getLeaderboard(period).then(setData).catch(() => {}).finally(() => setLoading(false));
+              api
+                .getLeaderboard(period)
+                .then(setData)
+                .catch(() => {})
+                .finally(() => setLoading(false));
             }}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-muted-foreground transition-colors hover:text-foreground"
+            className="grid h-10 w-10 place-items-center rounded-full border-2 border-ink bg-white text-ink shadow-[0_2px_0_#101012] transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] active:shadow-none"
             title="Refresh"
             aria-label="Refresh the board"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl px-4 pb-14 pt-6">
+      <main className="mx-auto w-full max-w-3xl px-4 pb-14 pt-7">
         <div className="text-center">
           <div className="eyebrow text-primary">Global standings</div>
-          <h1 className="mt-1 font-display text-4xl font-black tracking-tight sm:text-5xl">The board</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Tokens from every room. One list.</p>
+          <h1 className="mt-1.5 font-display text-[2.3rem] font-extrabold leading-[1.05] sm:text-[3rem]">The board</h1>
+          <p className="mt-3 text-sm font-medium text-ink/70 sm:text-base">
+            Tokens from every room. One list.
+          </p>
         </div>
 
         <div className="mt-5 flex justify-center">
-          <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-1">
+          <div className="inline-flex rounded-full border-2 border-ink bg-white p-1 shadow-[0_3px_0_#101012]">
             {(
               [
                 { id: "all", label: "All time" },
@@ -127,10 +137,10 @@ function LeaderboardPage() {
               <button
                 key={p.id}
                 onClick={() => setPeriod(p.id)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold uppercase tracking-widest transition ${
+                className={`rounded-full px-4 py-2 font-label text-[10px] uppercase leading-none tracking-[0.08em] transition ${
                   period === p.id
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-primary text-white"
+                    : "text-ink/65 hover:bg-[#fff6d6] hover:text-ink"
                 }`}
               >
                 {p.label}
@@ -140,29 +150,32 @@ function LeaderboardPage() {
         </div>
 
         {loading && !data ? (
-          <div className="grid place-items-center py-24">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <div className="panel mt-7 flex items-center justify-center gap-3 p-10">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <span className="text-sm font-bold text-ink/70">Loading the board…</span>
           </div>
         ) : error ? (
-          <div className="panel mt-8 p-6 text-center">
-            <p className="text-sm text-destructive">{error}</p>
+          <div className="panel mt-7 p-6 text-center">
+            <p className="text-sm font-bold text-destructive">{error}</p>
             <button
               onClick={() => setPeriod(period)}
-              className="mt-3 rounded-full border border-white/12 px-4 py-2 text-xs font-semibold"
+              className="mt-4 rounded-xl border-2 border-ink bg-white px-5 py-2.5 font-display text-sm uppercase tracking-[0.06em] text-ink shadow-[0_3px_0_#101012] active:translate-y-[2px] active:shadow-none"
             >
               Try again
             </button>
           </div>
         ) : entries.length === 0 ? (
-          <div className="panel mt-8 p-8 text-center">
-            <Trophy className="mx-auto h-8 w-8 text-[var(--warning)]" />
-            <p className="mt-3 font-display text-lg font-bold">The board is empty</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+          <div className="panel mt-7 p-8 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border-2 border-ink bg-[#fff1a8] shadow-[3px_3px_0_#101012]">
+              <Trophy className="h-7 w-7 text-ink" />
+            </span>
+            <p className="mt-4 font-display text-2xl font-bold">The board is empty</p>
+            <p className="mt-1.5 text-sm font-semibold text-muted-foreground">
               No tokens yet. Host a game and set the first score.
             </p>
             <Link
               to="/"
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary-gradient px-5 py-2.5 text-sm font-bold text-primary-foreground"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary-gradient px-6 py-3 font-display text-sm uppercase tracking-[0.06em] text-primary-foreground"
             >
               <Sparkles className="h-4 w-4" /> Play a game
             </Link>
@@ -173,17 +186,17 @@ function LeaderboardPage() {
 
             {me && <YourRank me={me} />}
 
-            <div className="mt-5 space-y-2">
+            <div className="mt-4 space-y-2.5">
               {entries.slice(3).map((entry) => (
                 <BoardRow key={entry.id} entry={entry} isMe={me?.id === entry.id} />
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-label text-[10px] uppercase tracking-[0.12em] text-ink/65">
               <span>{data?.total_players ?? 0} players</span>
-              <span className="text-white/15">·</span>
+              <span className="text-ink/30">·</span>
               <span>{data?.total_tokens ?? 0} tokens scored</span>
-              <span className="text-white/15">·</span>
+              <span className="text-ink/30">·</span>
               <span>Top {entries.length}</span>
             </div>
           </>
@@ -210,40 +223,27 @@ function Podium({ entries }: { entries: ApiLeaderboardEntry[] }) {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: place === 1 ? 0 : 0.1, duration: 0.4 }}
-            className={`panel relative flex min-w-0 flex-col items-center gap-1.5 px-2 ${
-              first ? "py-5" : "py-3.5"
+            className={`panel relative flex min-w-0 flex-col items-center gap-1.5 rounded-3xl px-2 pb-4 ${
+              first ? "border-primary pt-5 sm:pb-5" : "pt-4"
             }`}
-            style={first ? { borderColor: `${medal}66` } : undefined}
           >
-            {first && (
-              <>
-                <span
-                  className="pointer-events-none absolute -top-3 left-1/2 grid h-7 w-7 -translate-x-1/2 place-items-center rounded-full border bg-background"
-                  style={{ borderColor: `${medal}88`, color: medal }}
-                >
-                  <Crown className="h-3.5 w-3.5" />
-                </span>
-                <span
-                  className="pointer-events-none absolute inset-x-6 -top-6 h-16 rounded-full opacity-25 blur-2xl"
-                  style={{ background: medal }}
-                />
-              </>
-            )}
             <span
-              className="mt-1 font-mono text-[10px] font-bold tracking-[0.2em]"
-              style={{ color: medal }}
+              className="inline-flex items-center gap-1 rounded-full border-2 border-ink px-2.5 py-1 font-label text-[10px] leading-none"
+              style={{ background: medal.bg, color: medal.ink }}
             >
-              #{place}
+              {first && <Crown className="h-3 w-3" fill="currentColor" strokeWidth={2.5} />}#{place}
             </span>
-            <Avatar entry={entry} size={first ? "lg" : "md"} />
-            <div className="w-full truncate text-center text-xs font-semibold sm:text-sm">
+            <div className="mt-1">
+              <Avatar entry={entry} size={first ? "lg" : "md"} />
+            </div>
+            <div className="line-clamp-2 w-full break-words text-center text-sm font-bold leading-tight sm:text-base">
               {entry.display_name}
             </div>
-            <div className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground">
+            <div className="font-label text-[9px] uppercase tracking-[0.1em] text-ink/60">
               {tier.current.name}
             </div>
-            <div className="font-display text-lg font-black leading-none sm:text-xl">{entry.tokens}</div>
-            <div className="text-[8px] uppercase tracking-[0.18em] text-muted-foreground">tokens</div>
+            <div className="font-display text-2xl leading-none">{entry.tokens}</div>
+            <div className="font-label text-[9px] uppercase tracking-[0.12em] text-ink/60">tokens</div>
           </motion.div>
         );
       })}
@@ -256,21 +256,21 @@ function YourRank({ me }: { me: ApiLeaderboardEntry }) {
   const toNext = tier.next ? tier.next.min - me.tokens : 0;
 
   return (
-    <div className="panel mt-4 flex items-center gap-3 p-3.5">
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/15 font-display text-sm font-black text-primary">
+    <div className="panel mt-4 flex items-center gap-3 rounded-3xl p-3.5 sm:p-4">
+      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-ink bg-[#fff1a8] font-display text-base text-ink shadow-[2px_2px_0_#101012]">
         #{me.rank}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 truncate text-sm font-semibold">
-            <Flame className="h-3.5 w-3.5 text-primary" /> Your rank
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+            <Flame className="h-4 w-4 text-primary" /> Your rank
           </span>
-          <span className="shrink-0 font-display text-sm font-bold">{me.tokens} tokens</span>
+          <span className="shrink-0 font-display text-base leading-none">{me.tokens} tokens</span>
         </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="mt-2 h-2 overflow-hidden rounded-full border border-ink/15 bg-[#efe7d2]">
           <div className="h-full rounded-full bg-primary" style={{ width: `${tier.progress * 100}%` }} />
         </div>
-        <div className="mt-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+        <div className="mt-1.5 font-label text-[10px] uppercase tracking-[0.08em] text-ink/65">
           {tier.next
             ? `${tier.current.name} · ${toNext} to ${tier.next.name}`
             : `${tier.current.name} · top tier`}
@@ -286,56 +286,57 @@ function BoardRow({ entry, isMe }: { entry: ApiLeaderboardEntry; isMe: boolean }
 
   return (
     <div
-      className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 ${
-        isMe ? "border-primary/50 bg-primary/10" : "border-white/8 bg-white/[0.02]"
+      className={`flex items-center gap-2.5 rounded-2xl border-2 border-ink px-3 py-2.5 shadow-[0_2px_0_#101012] ${
+        isMe ? "bg-[#fffbe8]" : "bg-white"
       }`}
     >
-      <div className="w-7 shrink-0 text-center font-mono text-xs text-muted-foreground">{entry.rank}</div>
+      <div className="w-7 shrink-0 text-center font-display text-sm text-ink/55">{entry.rank}</div>
       <Avatar entry={entry} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-semibold">{entry.display_name}</span>
+          <span className="truncate text-sm font-bold">{entry.display_name}</span>
           {isMe && (
-            <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-primary">
+            <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-label text-[8px] uppercase leading-none tracking-[0.06em] text-white">
               you
             </span>
           )}
           {sharp && (
             <span
-              className="hidden shrink-0 items-center gap-0.5 rounded-full border border-primary/30 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-primary sm:inline-flex"
+              className="hidden shrink-0 items-center gap-0.5 rounded-full border-2 border-ink bg-[#ddf7fa] px-1.5 py-0.5 font-label text-[8px] uppercase leading-none tracking-[0.06em] text-[#08717d] sm:inline-flex"
               title={`${accuracy}% correct`}
             >
               Sharp eye
             </span>
           )}
         </div>
-        <div className="truncate text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+        <div className="mt-0.5 truncate font-label text-[9px] uppercase tracking-[0.06em] text-ink/65 sm:text-[10px]">
           {tierOf(entry.tokens).current.name} · {entry.games} {entry.games === 1 ? "game" : "games"}
           {accuracy !== null ? ` · ${accuracy}%` : ""}
         </div>
       </div>
       <div className="shrink-0 text-right">
-        <div className="font-display text-base font-bold leading-none">{entry.tokens}</div>
-        <div className="mt-0.5 text-[8px] uppercase tracking-[0.16em] text-muted-foreground">tokens</div>
+        <div className="font-display text-lg leading-none">{entry.tokens}</div>
+        <div className="mt-0.5 font-label text-[8px] uppercase tracking-[0.1em] text-ink/60">tokens</div>
       </div>
     </div>
   );
 }
 
 function Avatar({ entry, size }: { entry: ApiLeaderboardEntry; size: "sm" | "md" | "lg" }) {
-  const dims = size === "lg" ? "h-12 w-12 text-sm" : size === "md" ? "h-10 w-10 text-xs" : "h-8 w-8 text-[10px]";
+  const dims =
+    size === "lg" ? "h-14 w-14 text-base" : size === "md" ? "h-11 w-11 text-sm" : "h-9 w-9 text-xs";
   if (entry.avatar_url) {
     return (
       <img
         src={entry.avatar_url}
         alt={entry.display_name}
-        className={`${dims} shrink-0 rounded-full border border-white/15 object-cover`}
+        className={`${dims} shrink-0 rounded-full border-2 border-ink object-cover`}
       />
     );
   }
   return (
     <div
-      className={`${dims} grid shrink-0 place-items-center rounded-full bg-primary/15 font-display font-bold text-primary`}
+      className={`${dims} grid shrink-0 place-items-center rounded-full border-2 border-ink bg-[#fff1a8] font-display text-ink`}
     >
       {entry.display_name.slice(0, 2).toUpperCase()}
     </div>

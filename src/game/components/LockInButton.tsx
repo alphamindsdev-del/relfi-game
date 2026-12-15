@@ -16,7 +16,7 @@ export function LockInButton({
   const soundOn = useGame((s) => s.soundOn);
   return (
     <motion.button
-      whileTap={disabled || locked ? undefined : { scale: 0.92 }}
+      whileTap={disabled || locked ? undefined : { scale: 0.96 }}
       onClick={() => {
         if (disabled || locked) return;
         if (soundOn) sfx.lock();
@@ -24,12 +24,12 @@ export function LockInButton({
       }}
       disabled={disabled || locked}
       className={cn(
-        "inline-flex w-full items-center justify-center gap-2.5 rounded-2xl px-8 py-3.5 font-display text-base font-extrabold uppercase tracking-[0.06em] transition-all sm:py-4",
+        "inline-flex w-full items-center justify-center gap-2.5 rounded-2xl px-8 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] transition-all sm:py-4 sm:text-base",
         locked
-          ? "bg-[#eafbd9] text-[#3f8a00] cursor-default"
+          ? "cursor-default border-2 border-[#8fe3ec] bg-[#ddf7fa] text-[#08717d]"
           : disabled
-          ? "bg-[#e5e5e5] text-[#afafaf] cursor-not-allowed"
-          : "bg-primary-gradient text-primary-foreground"
+            ? "cursor-not-allowed border-2 border-ink/20 bg-[#efe7d2] text-[#6b6559]"
+            : "bg-primary-gradient text-primary-foreground"
       )}
     >
       {locked ? <Check className="h-5 w-5" strokeWidth={3} /> : <Lock className="h-5 w-5" strokeWidth={2.5} />}

@@ -61,7 +61,7 @@ export function CountdownRing({
   const offset = circumference * (1 - pct);
   const critical = remaining > 0 && remaining <= 5;
   const color =
-    pct > 0.5 ? "var(--primary)" : pct > 0.2 ? "var(--warning)" : "var(--destructive)";
+    pct > 0.5 ? "#101012" : pct > 0.2 ? "#b87a00" : "#c91922";
 
   return (
     <div
@@ -70,7 +70,7 @@ export function CountdownRing({
       aria-live={critical ? "assertive" : "off"}
     >
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="fill-none" style={{ stroke: "#e5e5e5" }} />
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="fill-none" style={{ stroke: "#efe7d2" }} />
         <circle
           cx={size / 2}
           cy={size / 2}

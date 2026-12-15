@@ -31,7 +31,7 @@ export function CategoryChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center rounded-full border-2 font-bold transition-colors",
+        "inline-flex max-w-full min-w-0 items-center rounded-full border-2 font-bold transition-colors",
         sizes,
         selected ? "text-white" : "text-foreground",
         disabled && "opacity-50 cursor-not-allowed"
@@ -43,9 +43,9 @@ export function CategoryChip({
     >
       <Icon className={size === "sm" ? "h-3.5 w-3.5" : size === "lg" ? "h-5 w-5" : "h-4 w-4"} />
       {showLabel && (
-        <span className="inline-flex items-baseline gap-1.5">
-          {category.shortCode && <span className="font-bold opacity-80">{category.shortCode}</span>}
-          <span className={size === "sm" ? "hidden sm:inline" : undefined}>{category.name}</span>
+        <span className="inline-flex min-w-0 items-baseline gap-1.5">
+          {category.shortCode && <span className="shrink-0 font-bold opacity-80">{category.shortCode}</span>}
+          <span className="truncate">{category.name}</span>
         </span>
       )}
     </motion.button>
