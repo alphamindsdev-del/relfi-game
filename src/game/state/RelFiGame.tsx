@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen } from "lucide-react";
 
 import { SoundToggle } from "../components/SoundToggle";
+import { VoiceHeaderControl } from "../components/VoiceRoom";
 import { Background } from "../components/Background";
 import { AdminTools } from "../components/AdminTools";
 import { Avatar } from "../components/Avatar";
@@ -17,6 +18,7 @@ import { useGame } from "./store";
 import { useAuth } from "./auth-store";
 import { useUi } from "./ui-store";
 import { relfiSocket } from "../lib/ws";
+import { useVoiceRoom } from "../voice/voice-store";
 import { sfx, unlockAudio } from "../audio/sound";
 import {
   ensureMusicPlaying,
@@ -68,6 +70,10 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   const tryReconnect = useGame((s) => s.tryReconnect);
   const musicOn = useGame((s) => s.musicOn);
   const soundOn = useGame((s) => s.soundOn);
+  const roomCode = useGame((s) => s.roomCode);
+  const roomId = useGame((s) => s.roomId);
+  const gameMode = useGame((s) => s.mode);
+  const botCount = useGame((s) => s.botCount);
   const user = useAuth((s) => s.user);
   const loadSession = useAuth((s) => s.loadSession);
   const initialized = useAuth((s) => s.initialized);
@@ -99,6 +105,24 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   useEffect(() => {
     if (phase !== "landing") setLandingPanel("idle");
   }, [phase, setLandingPanel]);
+
+  // The voice table exists only for real friend rooms. Leaving the room, or
+  // starting a new room, closes the old voice call so the mic never lingers.
+  const voiceAvailable =
+    phase !== "landing" &&
+    !!roomCode &&
+    roomCode !== "LOCAL" &&
+    !!roomId &&
+    gameMode !== "solo" &&
+    gameMode !== "" &&
+    botCount === 0;
+  const voiceRoomKey = voiceAvailable ? roomCode : "";
+  useEffect(() => {
+    const voice = useVoiceRoom.getState();
+    if (voice.joinedRoom !== voiceRoomKey || (!voiceRoomKey && voice.status !== "idle")) {
+      voice.leave();
+    }
+  }, [voiceRoomKey]);
 
   // Every screen opens at the top, even after a scroll on the screen before.
   useEffect(() => {
@@ -163,7 +187,10 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   }, [armed]);
 
   useEffect(() => {
-    if (!soundOn) return;
+    if (!soundOn) {
+      sfx.stopCelebration();
+      return;
+    }
     if (phase === "statement") sfx.whoosh();
   }, [phase, soundOn]);
 
@@ -210,7 +237,8 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
             )}
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            {voiceAvailable && <VoiceHeaderControl roomCode={roomCode} />}
             <Link
               to="/tutorial"
               title="How to play"

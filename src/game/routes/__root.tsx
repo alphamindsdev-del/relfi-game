@@ -84,12 +84,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "REL·FI is a live social deduction party game. Read the statement, spot the Seer, bluff the Skeptic, lock in your answer.",
+          "REL·FI is a live social deduction party game. Map the Fiction. Flip To Facts. Lock in your answer.",
       },
       { property: "og:title", content: "REL·FI: social deduction, live" },
       {
         property: "og:description",
-        content: "Read the card. Spot the Seer. Lock in. A premium live party game.",
+        content: "Map the Fiction. Flip To Facts. Lock in. A live party game for friends near or far.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

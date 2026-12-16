@@ -20,6 +20,39 @@ function engine(): AudioEngine | null {
   return ensureEngine()
 }
 
+/** Recorded crowd cheer and clapping for the correct-reveal moment. */
+const CHEER_URL = '/audio/crowd-cheer.mp3'
+let cheerClip: HTMLAudioElement | null = null
+let cheerSeq = 0
+
+/**
+ * Plays the recorded cheer. If the browser cannot play the file, falls back to
+ * the synthesised crowd so a correct reveal is never silent.
+ */
+function playRecordedCheer(volume = 0.82) {
+  if (typeof Audio === 'undefined') return
+  if (!cheerClip) {
+    cheerClip = new Audio(CHEER_URL)
+    cheerClip.preload = 'auto'
+  }
+  const clip = cheerClip
+  const seq = ++cheerSeq
+  clip.volume = volume
+  try {
+    clip.currentTime = 0
+  } catch {
+    // The clip may not be ready yet.
+  }
+  const played = clip.play()
+  if (played && typeof played.catch === 'function') {
+    played.catch(() => {
+      if (seq !== cheerSeq) return
+      const e = engine()
+      if (e) crowd(e, 0, 2.4, 0.09)
+    })
+  }
+}
+
 function sendReverb(e: AudioEngine, node: AudioNode, amount: number) {
   const send = e.ctx.createGain()
   send.gain.value = amount
@@ -324,30 +357,36 @@ export const sfx = {
     tone(e, { freq: 110, dur: 0.32, type: 'triangle', gain: 0.08 })
   },
 
-  /** You got it right: party popper, bright fanfare and a short cheer. */
+  /** You got it right: recorded crowd cheer and clapping under a short fanfare. */
   celebration() {
     const e = engine()
     if (!e) return
+    // Real crowd cheering and clapping (public domain, see /audio/CREDITS.md).
+    playRecordedCheer(0.82)
     // Party popper pop.
-    noise(e, { dur: 0.07, gain: 0.11, type: 'highpass', from: 2200 })
-    tone(e, { freq: 170, glideTo: 64, glideDur: 0.13, dur: 0.16, type: 'sine', gain: 0.2 })
-    // Fast rising fanfare.
+    noise(e, { dur: 0.07, gain: 0.1, type: 'highpass', from: 2200 })
+    tone(e, { freq: 170, glideTo: 64, glideDur: 0.13, dur: 0.16, type: 'sine', gain: 0.18 })
+    // Fast rising fanfare, kept light so the crowd stays the main sound.
     ;[72, 76, 79, 84, 88, 91, 96].forEach((m, i) => {
       const at = 0.04 + i * 0.06
-      bell(e, m, at, 0.1, 1.25)
+      bell(e, m, at, 0.085, 1.25)
       tone(e, {
         freq: midiToFreq(m),
         at,
         dur: 0.4,
         type: 'triangle',
-        gain: 0.065,
+        gain: 0.055,
         reverb: 0.3,
         filter: 6200,
       })
     })
-    // Short crowd burst and high shimmer.
-    crowd(e, 0.12, 1.8, 0.075)
     noise(e, { at: 0.06, dur: 0.75, gain: 0.03, type: 'highpass', from: 3600, reverb: 0.5 })
+  },
+
+  /** Stops the recorded cheer, for example when sound effects are turned off. */
+  stopCelebration() {
+    cheerSeq++
+    if (cheerClip) cheerClip.pause()
   },
 
   /** You missed: a losing three-note "wah-wah-waaah" fall with a low thud. */

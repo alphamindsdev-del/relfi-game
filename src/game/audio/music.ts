@@ -29,6 +29,7 @@ let audio: HTMLAudioElement | null = null
 let running = false
 let mood: Mood = 'intro'
 let intensity = 0.35
+let voiceDuck = false
 let fadeFrame: number | null = null
 let pauseTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -45,7 +46,17 @@ function ensureAudio(): HTMLAudioElement | null {
 function targetVolume(): number {
   if (!running) return 0
   // A small lift while the countdown is hot, never enough to drown the SFX.
-  return Math.min(0.72, MOOD_VOLUME[mood] * (0.9 + intensity * 0.2))
+  const base = Math.min(0.72, MOOD_VOLUME[mood] * (0.9 + intensity * 0.2))
+  // While the voice table is live, keep the score underneath the voices so
+  // players do not have to mute the game by hand.
+  return base * (voiceDuck ? 0.32 : 1)
+}
+
+/** Lower the game soundtrack while voice chat is on, without changing sound settings. */
+export function setVoiceDuck(active: boolean) {
+  if (voiceDuck === active) return
+  voiceDuck = active
+  if (running) fadeTo(targetVolume(), 280)
 }
 
 function startPlayback(a: HTMLAudioElement) {

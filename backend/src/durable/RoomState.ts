@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { computeScores, type Mode, type Decision } from './scoring'
+import { createVoiceMeeting } from '../lib/realtimekit'
 
 export type Phase = 'lobby' | 'role_assignment' | 'statement_revealed' | 'reveal' | 'leaderboard' | 'game_ended'
 
@@ -93,6 +94,7 @@ export class RoomState extends DurableObject {
   env: any
   private sockets: Map<string, WebSocket> = new Map()
   private spectatorSockets: Set<WebSocket> = new Set()
+  private voiceMeetingPromise: Promise<string> | null = null
 
   constructor(ctx: DurableObjectState, env: any) {
     super(ctx, env)
@@ -113,6 +115,32 @@ export class RoomState extends DurableObject {
       initialized: false,
       timerSeconds: 45,
     }
+  }
+
+  /**
+   * One RealtimeKit meeting per game room. The promise guard makes two
+   * simultaneous "join voice" taps share a single create call.
+   */
+  async ensureVoiceMeeting(title: string): Promise<string> {
+    const existing = await this.ctx.storage.get<string>('voiceMeetingId')
+    if (existing) return existing
+
+    if (!this.voiceMeetingPromise) {
+      this.voiceMeetingPromise = (async () => {
+        const meetingId = await createVoiceMeeting(this.env, title)
+        await this.ctx.storage.put('voiceMeetingId', meetingId)
+        return meetingId
+      })().finally(() => {
+        this.voiceMeetingPromise = null
+      })
+    }
+    return this.voiceMeetingPromise
+  }
+
+  /** Drop a stale meeting id so the next request starts a fresh voice table. */
+  async resetVoiceMeeting(): Promise<void> {
+    this.voiceMeetingPromise = null
+    await this.ctx.storage.delete('voiceMeetingId')
   }
 
   async fetch(request: Request): Promise<Response> {

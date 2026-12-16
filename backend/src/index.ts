@@ -7,6 +7,7 @@ import { categoriesRoutes } from './routes/categories'
 import { decksRoutes } from './routes/decks'
 import { cardsRoutes } from './routes/cards'
 import { roomsRoutes } from './routes/rooms'
+import { voiceRoutes } from './routes/voice'
 import { usersRoutes } from './routes/users'
 import { wsTicketRoute } from './routes/ws-ticket'
 import { uploadRoutes } from './routes/upload'
@@ -31,6 +32,10 @@ export type Env = {
   ADMIN_EMAILS?: string
   /** Extra allowed browser origins, comma separated. Wildcards like https://*.example.com work. */
   ALLOWED_ORIGINS?: string
+  /** Cloudflare RealtimeKit voice table. Optional: voice returns 503 until set. */
+  REALTIMEKIT_ACCOUNT_ID?: string
+  REALTIMEKIT_APP_ID?: string
+  REALTIMEKIT_API_TOKEN?: string
   ENVIRONMENT: 'development' | 'production'
 }
 
@@ -87,6 +92,7 @@ app.route('/api/categories', categoriesRoutes)
 app.route('/api/decks', decksRoutes)
 app.route('/api/decks', cardsRoutes)
 app.route('/api/rooms', roomsRoutes)
+app.route('/api/rooms', voiceRoutes)
 app.route('/api/rooms', wsTicketRoute)
 app.route('/api/users', usersRoutes)
 app.route('/api/admin', adminRoutes)

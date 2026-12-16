@@ -14,6 +14,7 @@ import { useAuth } from "../state/auth-store";
 import { RoomCodeDisplay } from "../components/RoomCodeDisplay";
 import { Avatar } from "../components/Avatar";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { VoiceTableCard } from "../components/VoiceRoom";
 import { sfx } from "../audio/sound";
 import { relfiSocket } from "../lib/ws";
 
@@ -43,6 +44,7 @@ export function Lobby() {
   const maxRounds = useGame((s) => s.maxRounds);
   const botFill = useGame((s) => s.botFill);
   const setBotFill = useGame((s) => s.setBotFill);
+  const botCount = useGame((s) => s.botCount);
 
   const youReady = players.find((p) => user && p.id === user.id)?.ready ?? false;
   const isHost = !!user && hostUserId === user.id;
@@ -50,6 +52,7 @@ export function Lobby() {
   const nonHostReady = players.filter((p) => p.id !== hostUserId).every((p) => p.ready);
   const canStart = isHost && players.length >= meta.min && connected && (mode === "solo" || nonHostReady);
   const need = Math.max(0, meta.min - players.length);
+  const showVoice = mode !== "solo" && mode !== "" && botCount === 0 && roomCode !== "LOCAL";
 
   const [dismissedError, setDismissedError] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -209,6 +212,8 @@ export function Lobby() {
             </div>
           )}
         </div>
+
+        {showVoice && <VoiceTableCard roomCode={roomCode} />}
       </div>
 
       <div className="mt-5 grid grid-cols-2 content-start gap-2 sm:grid-cols-3">

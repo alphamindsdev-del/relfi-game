@@ -240,8 +240,8 @@ export function Landing() {
             Insight Games
           </div>
           <h1 className="max-w-xl font-display text-[2.35rem] font-extrabold leading-[1.08] tracking-[-0.035em] sm:text-[2.9rem] lg:text-[3.3rem]">
-            Read the room.
-            <span className="block text-primary [text-shadow:0.055em_0.055em_0_#1FC8DC]">Spot the Seer.</span>
+            Map the Fiction.
+            <span className="block text-primary [text-shadow:0.055em_0.055em_0_#1FC8DC]">Flip To Facts.</span>
           </h1>
           <p className="mt-4 max-w-md text-[15px] font-medium leading-relaxed text-foreground/75 sm:text-base lg:text-[17px]">
             One clue. One bluff. Lock your answer and take the tokens.

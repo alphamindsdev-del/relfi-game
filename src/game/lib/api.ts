@@ -369,6 +369,13 @@ export async function getRoomHistory(roomId: string): Promise<ApiRoomHistory[]> 
   return request(`/rooms/${roomId}/history`)
 }
 
+/** Ask the Worker for a short-lived Cloudflare RealtimeKit token for this room's voice table. */
+export async function getVoiceToken(
+  code: string
+): Promise<{ token: string; meeting_id: string; preset: string }> {
+  return request(`/rooms/${encodeURIComponent(code.toUpperCase())}/voice`, { method: 'POST' })
+}
+
 // ===== Users =====
 
 export async function getMe(): Promise<ApiUser> {
