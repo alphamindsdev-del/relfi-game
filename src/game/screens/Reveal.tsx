@@ -133,7 +133,7 @@ export function Reveal() {
               )}
             </motion.div>
 
-            {youCorrect ? (
+            {youEarned > 0 || youCorrect ? (
               <motion.div
                 initial={{ opacity: 0, y: 8, scale: 0.85 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -143,7 +143,7 @@ export function Reveal() {
                 <Check className="h-4 w-4" strokeWidth={3} />
                 {youEarned > 0
                   ? `You earned ${youEarned} token${youEarned === 1 ? "" : "s"}`
-                  : "Correct mapping · no followers"}
+                  : "Correct mapping · no tokens"}
               </motion.div>
             ) : (
               <motion.div

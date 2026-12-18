@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './__root'
 import { Route as IndexRouteImport } from './index'
 import { Route as AdminRouteImport } from './admin'
 import { Route as LeaderboardRouteImport } from './leaderboard'
+import { Route as MagicLinkRouteImport } from './magic-link'
+import { Route as ResetPasswordRouteImport } from './reset-password'
 import { Route as TutorialRouteImport } from './tutorial'
 import { Route as BroadcastCodeRouteImport } from './broadcast.$code'
 
@@ -30,6 +32,16 @@ const LeaderboardRoute = LeaderboardRouteImport.update({
   path: '/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MagicLinkRoute = MagicLinkRouteImport.update({
+  id: '/magic-link',
+  path: '/magic-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TutorialRoute = TutorialRouteImport.update({
   id: '/tutorial',
   path: '/tutorial',
@@ -45,6 +57,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/leaderboard': typeof LeaderboardRoute
+  '/magic-link': typeof MagicLinkRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/tutorial': typeof TutorialRoute
   '/broadcast/$code': typeof BroadcastCodeRoute
 }
@@ -52,6 +66,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/leaderboard': typeof LeaderboardRoute
+  '/magic-link': typeof MagicLinkRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/tutorial': typeof TutorialRoute
   '/broadcast/$code': typeof BroadcastCodeRoute
 }
@@ -60,19 +76,37 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/leaderboard': typeof LeaderboardRoute
+  '/magic-link': typeof MagicLinkRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/tutorial': typeof TutorialRoute
   '/broadcast/$code': typeof BroadcastCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/leaderboard' | '/tutorial' | '/broadcast/$code'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/leaderboard'
+    | '/magic-link'
+    | '/reset-password'
+    | '/tutorial'
+    | '/broadcast/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/leaderboard' | '/tutorial' | '/broadcast/$code'
+  to:
+    | '/'
+    | '/admin'
+    | '/leaderboard'
+    | '/magic-link'
+    | '/reset-password'
+    | '/tutorial'
+    | '/broadcast/$code'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/leaderboard'
+    | '/magic-link'
+    | '/reset-password'
     | '/tutorial'
     | '/broadcast/$code'
   fileRoutesById: FileRoutesById
@@ -81,6 +115,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   LeaderboardRoute: typeof LeaderboardRoute
+  MagicLinkRoute: typeof MagicLinkRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   TutorialRoute: typeof TutorialRoute
   BroadcastCodeRoute: typeof BroadcastCodeRoute
 }
@@ -108,6 +144,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeaderboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/magic-link': {
+      id: '/magic-link'
+      path: '/magic-link'
+      fullPath: '/magic-link'
+      preLoaderRoute: typeof MagicLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tutorial': {
       id: '/tutorial'
       path: '/tutorial'
@@ -129,6 +179,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   LeaderboardRoute: LeaderboardRoute,
+  MagicLinkRoute: MagicLinkRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   TutorialRoute: TutorialRoute,
   BroadcastCodeRoute: BroadcastCodeRoute,
 }

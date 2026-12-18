@@ -36,6 +36,11 @@ export type Env = {
   REALTIMEKIT_ACCOUNT_ID?: string
   REALTIMEKIT_APP_ID?: string
   REALTIMEKIT_API_TOKEN?: string
+  /** Resend transactional email for magic links and password resets. */
+  RESEND_API_KEY?: string
+  RESEND_FROM?: string
+  /** Public web address used in emailed links. */
+  APP_URL?: string
   ENVIRONMENT: 'development' | 'production'
 }
 

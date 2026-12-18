@@ -5,6 +5,7 @@ import { ArrowLeft, Crown, Flame, Loader2, RefreshCw, Sparkles, Trophy } from "l
 import * as api from "../lib/api";
 import { useAuth } from "../state/auth-store";
 import type { ApiLeaderboard, ApiLeaderboardEntry } from "../lib/types";
+import { getRank } from "../lib/ranks";
 
 export const Route = createFileRoute("/leaderboard")({
   head: () => ({
@@ -16,31 +17,11 @@ export const Route = createFileRoute("/leaderboard")({
   component: LeaderboardPage,
 });
 
-const TIERS = [
-  { name: "Curious", min: 0 },
-  { name: "Reader", min: 10 },
-  { name: "Analyst", min: 30 },
-  { name: "Seer", min: 75 },
-  { name: "Oracle", min: 150 },
-];
-
 const MEDALS = [
   { bg: "#FFD400", ink: "#101012" },
   { bg: "#D9DEE7", ink: "#101012" },
   { bg: "#F0B486", ink: "#101012" },
 ];
-
-function tierOf(tokens: number) {
-  let index = 0;
-  for (let i = 0; i < TIERS.length; i++) {
-    if (tokens >= TIERS[i].min) index = i;
-  }
-  const current = TIERS[index];
-  const next = TIERS[index + 1];
-  const span = next ? next.min - current.min : 1;
-  const progress = next ? Math.min(1, Math.max(0, (tokens - current.min) / span)) : 1;
-  return { current, next, progress };
-}
 
 function accuracyOf(entry: ApiLeaderboardEntry): number | null {
   if (!entry.answers) return null;
@@ -215,7 +196,7 @@ function Podium({ entries }: { entries: ApiLeaderboardEntry[] }) {
       {order.map((entry) => {
         const place = entries.indexOf(entry) + 1;
         const medal = MEDALS[place - 1];
-        const tier = tierOf(entry.tokens);
+        const tier = getRank(entry.tokens);
         const first = place === 1;
         return (
           <motion.div
@@ -252,8 +233,7 @@ function Podium({ entries }: { entries: ApiLeaderboardEntry[] }) {
 }
 
 function YourRank({ me }: { me: ApiLeaderboardEntry }) {
-  const tier = tierOf(me.tokens);
-  const toNext = tier.next ? tier.next.min - me.tokens : 0;
+  const tier = getRank(me.tokens);
 
   return (
     <div className="panel mt-4 flex items-center gap-3 rounded-3xl p-3.5 sm:p-4">
@@ -272,7 +252,7 @@ function YourRank({ me }: { me: ApiLeaderboardEntry }) {
         </div>
         <div className="mt-1.5 font-label text-[10px] uppercase tracking-[0.08em] text-ink/65">
           {tier.next
-            ? `${tier.current.name} · ${toNext} to ${tier.next.name}`
+            ? `${tier.current.name} · ${tier.toNext} to ${tier.next.name}`
             : `${tier.current.name} · top tier`}
         </div>
       </div>
@@ -310,7 +290,7 @@ function BoardRow({ entry, isMe }: { entry: ApiLeaderboardEntry; isMe: boolean }
           )}
         </div>
         <div className="mt-0.5 truncate font-label text-[9px] uppercase tracking-[0.06em] text-ink/65 sm:text-[10px]">
-          {tierOf(entry.tokens).current.name} · {entry.games} {entry.games === 1 ? "game" : "games"}
+          {getRank(entry.tokens).current.name} · {entry.games} {entry.games === 1 ? "game" : "games"}
           {accuracy !== null ? ` · ${accuracy}%` : ""}
         </div>
       </div>

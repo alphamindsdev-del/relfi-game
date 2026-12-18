@@ -10,6 +10,7 @@ import type {
   ApiRoom,
   ApiRoomHistory,
   ApiUserStats,
+  ApiUserProfile,
 } from './types'
 
 const DEFAULT_API_BASE = 'https://relfi-games.alphamindsdev.workers.dev/api'
@@ -109,7 +110,23 @@ export async function requestMagicLink(email: string) {
 }
 
 export async function exchangeMagicLink(token: string) {
-  const data = await request<{ token: string }>(`/auth/magic-link/verify?token=${token}`)
+  const data = await request<{ token: string }>(`/auth/magic-link/verify?token=${encodeURIComponent(token)}`)
+  setToken(data.token)
+  return data
+}
+
+export async function requestPasswordReset(email: string) {
+  return request<{ message: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export async function resetPassword(token: string, password: string) {
+  const data = await request<{ token: string; user: ApiUser }>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+  })
   setToken(data.token)
   return data
 }
@@ -391,6 +408,10 @@ export async function updateMe(data: { display_name?: string; avatar_url?: strin
 
 export async function getMyStats(): Promise<ApiUserStats> {
   return request('/users/me/stats')
+}
+
+export async function getMyProfile(): Promise<ApiUserProfile> {
+  return request('/users/me/profile')
 }
 
 // ===== Admin: accounts =====

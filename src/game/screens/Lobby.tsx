@@ -15,6 +15,8 @@ import { RoomCodeDisplay } from "../components/RoomCodeDisplay";
 import { Avatar } from "../components/Avatar";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { VoiceTableCard } from "../components/VoiceRoom";
+import { MusicPicker } from "../components/MusicPicker";
+import { getTrack } from "../audio/music";
 import { sfx } from "../audio/sound";
 import { relfiSocket } from "../lib/ws";
 
@@ -45,6 +47,8 @@ export function Lobby() {
   const botFill = useGame((s) => s.botFill);
   const setBotFill = useGame((s) => s.setBotFill);
   const botCount = useGame((s) => s.botCount);
+  const musicTrack = useGame((s) => s.musicTrack);
+  const track = getTrack(musicTrack);
 
   const youReady = players.find((p) => user && p.id === user.id)?.ready ?? false;
   const isHost = !!user && hostUserId === user.id;
@@ -78,7 +82,7 @@ export function Lobby() {
         ? "Waiting for everyone to get ready"
         : "";
 
-  const settingsLine = `${timerSeconds}s round · ${maxRounds > 0 ? `${maxRounds} rounds` : "deck length"}`;
+  const settingsLine = `${timerSeconds}s round · ${maxRounds > 0 ? `${maxRounds} rounds` : "deck length"} · ${track.title}`;
 
   function copyBroadcast() {
     const url = `${window.location.origin}/broadcast/${roomCode}`;
@@ -200,6 +204,10 @@ export function Lobby() {
                       </button>
                     ))}
                   </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <div className="eyebrow mb-2">Soundtrack · pick your vibe</div>
+                  <MusicPicker />
                 </div>
               </div>
             </details>

@@ -74,7 +74,7 @@ type ServerEvent =
   | { type: 'player:connection'; userId: string; status: 'connected' | 'disconnected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
   | { type: 'round:role_assigned'; role: 'seer' | 'skeptic' | 'solo' }
-  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; categoryOptions: any[]; timerSeconds: number; timerEnd?: number; roles?: Record<string, 'seer' | 'skeptic' | 'solo'> }
+  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; categoryOptions: any[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, 'seer' | 'skeptic' | 'solo'> }
   | { type: 'seer:clue'; clueVariant: string; cluePayload?: string; clueType?: string; clueContent?: string }
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string; pick?: string }
@@ -556,6 +556,40 @@ export class RoomState extends DurableObject {
       this.broadcast({ type: 'error', code: 'NO_CARDS', message: 'Deck has no cards' })
       return
     }
+
+    // Never deal a question to someone who has already seen its answer. Each
+    // player's past answers live in D1, so a fresh room still remembers what
+    // that player has learned. If every card is spent, play the full deck again
+    // rather than leaving the table with nothing to answer.
+    const humans = this.storage.players
+      .filter((p) => p.connected && !p.isBot)
+      .map((p) => p.userId)
+    if (humans.length > 0) {
+      try {
+        const marks = humans.map(() => '?').join(',')
+        const seenRows = await this.env.DB.prepare(
+          `SELECT DISTINCT r.statement_card_id AS card_id
+           FROM round_answers ra
+           JOIN rounds r ON r.id = ra.round_id
+           WHERE ra.user_id IN (${marks})`
+        )
+          .bind(...humans)
+          .all()
+        const seen = new Set((seenRows.results || []).map((row: any) => row.card_id))
+        const unseen = this.storage.cardIds.filter((id) => !seen.has(id))
+        if (unseen.length > 0) {
+          for (let i = unseen.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            ;[unseen[i], unseen[j]] = [unseen[j], unseen[i]]
+          }
+          this.storage.cardIds = unseen
+          this.storage.maxRounds = Math.max(1, Math.min(this.storage.maxRounds, unseen.length))
+        }
+      } catch (e) {
+        console.error('Could not filter seen cards:', e)
+      }
+    }
+
     this.storage.roundIndex = 0
     await this.startNextRound()
   }
@@ -640,6 +674,7 @@ export class RoomState extends DurableObject {
       categoryOptions: this.storage.categoryOptions,
       timerSeconds: this.storage.timerSeconds,
       timerEnd: this.storage.timerEnd,
+      maxRounds: this.storage.maxRounds,
       roles: Object.fromEntries(
         this.storage.players
           .filter((p) => p.role !== undefined)
@@ -745,6 +780,7 @@ export class RoomState extends DurableObject {
     const tokensAwarded: Record<string, number> = {}
     const isCorrectMap: Record<string, boolean> = {}
     const decisions: Record<string, Decision> = {}
+    const picks: Record<string, string | undefined> = {}
     let seerId: string | undefined
 
     const activePlayers = this.storage.players.filter((p) =>
@@ -753,6 +789,7 @@ export class RoomState extends DurableObject {
 
     for (const p of activePlayers) {
       isCorrectMap[p.userId] = p.pick === correctCategoryId
+      picks[p.userId] = p.pick
       if (p.decision) decisions[p.userId] = p.decision
       if (p.role === 'seer') seerId = p.userId
     }
@@ -761,6 +798,7 @@ export class RoomState extends DurableObject {
       mode: this.storage.mode,
       isCorrect: isCorrectMap,
       decisions,
+      picks,
       seerId,
       allPlayerIds: activePlayers.map((p) => p.userId),
     })

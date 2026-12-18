@@ -1,10 +1,9 @@
 /**
  * Soundtrack for REL·FI.
  *
- * One looping track: "Funky Gameplay" by Eric Matyas (soundimage.org).
- * It has a driving, fast action pulse that keeps the table moving while the
- * clock runs. The mood of the screen only changes the mix level: quiet under
- * the lobby, fuller while answers are locked, softer on the reveal so the
+ * Players choose the track that sets the table mood. The same loop runs for
+ * the whole game; the screen only changes the mix level: quiet under the
+ * lobby, fuller while answers are locked, softer on the reveal so the
  * correct/wrong cues cut through, and open on the final podium.
  *
  * Browsers block sound until the first tap or key press. `RelFiGame` calls
@@ -15,7 +14,69 @@
 
 export type Mood = 'intro' | 'lobby' | 'tension' | 'reveal' | 'final'
 
-const TRACK_URL = '/audio/funky-gameplay.mp3'
+export type MusicTrack = {
+  id: string
+  title: string
+  artist: string
+  mood: string
+  url: string
+  sourceName: string
+  sourceUrl: string
+}
+
+export const MUSIC_TRACKS: MusicTrack[] = [
+  {
+    id: 'funky-gameplay',
+    title: 'Funky Gameplay',
+    artist: 'Eric Matyas',
+    mood: 'Funky action',
+    url: '/audio/funky-gameplay.mp3',
+    sourceName: 'soundimage.org',
+    sourceUrl: 'https://soundimage.org/action/',
+  },
+  {
+    id: 'funkorama',
+    title: 'Funkorama',
+    artist: 'Kevin MacLeod',
+    mood: 'Clean groove',
+    url: '/audio/funkorama.mp3',
+    sourceName: 'incompetech.com',
+    sourceUrl: 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100474',
+  },
+  {
+    id: 'enter-the-party',
+    title: 'Enter the Party',
+    artist: 'Kevin MacLeod',
+    mood: 'Bouncy party',
+    url: '/audio/enter-the-party.mp3',
+    sourceName: 'incompetech.com',
+    sourceUrl: 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100240',
+  },
+  {
+    id: 'hot-swing',
+    title: 'Hot Swing',
+    artist: 'Kevin MacLeod',
+    mood: 'Swing night',
+    url: '/audio/hot-swing.mp3',
+    sourceName: 'incompetech.com',
+    sourceUrl: 'https://incompetech.com/music/royalty-free/',
+  },
+  {
+    id: 'smooth-lovin',
+    title: 'Smooth Lovin',
+    artist: 'Kevin MacLeod',
+    mood: 'Smooth jazz',
+    url: '/audio/smooth-lovin.mp3',
+    sourceName: 'incompetech.com',
+    sourceUrl: 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700077',
+  },
+]
+
+export const DEFAULT_TRACK_ID = MUSIC_TRACKS[0].id
+
+export function getTrack(id: string | undefined): MusicTrack {
+  return MUSIC_TRACKS.find((track) => track.id === id) || MUSIC_TRACKS[0]
+}
 
 const MOOD_VOLUME: Record<Mood, number> = {
   intro: 0.42,
@@ -30,16 +91,36 @@ let running = false
 let mood: Mood = 'intro'
 let intensity = 0.35
 let voiceDuck = false
+let trackId = DEFAULT_TRACK_ID
+let loadedTrackId = ''
 let fadeFrame: number | null = null
 let pauseTimer: ReturnType<typeof setTimeout> | null = null
 
+function loadTrack(a: HTMLAudioElement) {
+  const track = getTrack(trackId)
+  if (loadedTrackId === track.id) return
+  loadedTrackId = track.id
+  a.src = track.url
+  a.loop = true
+  a.preload = 'auto'
+  try {
+    a.load()
+  } catch {
+    // Some browsers reject load() before the element is in the document.
+  }
+}
+
 function ensureAudio(): HTMLAudioElement | null {
   if (typeof Audio === 'undefined') return null
-  if (audio) return audio
-  audio = new Audio(TRACK_URL)
+  if (audio) {
+    loadTrack(audio)
+    return audio
+  }
+  audio = new Audio()
   audio.loop = true
   audio.preload = 'auto'
   audio.volume = 0
+  loadTrack(audio)
   return audio
 }
 
@@ -105,6 +186,25 @@ function fadeTo(target: number, ms = 350, onDone?: () => void) {
     }
   }
   fadeFrame = requestAnimationFrame(tick)
+}
+
+/** Switch to another track. If music is playing, the new track takes over. */
+export function setTrack(nextId: string) {
+  const next = getTrack(nextId)
+  if (next.id === trackId) return
+  trackId = next.id
+  if (!audio) return
+  const a = audio
+  loadTrack(a)
+  a.volume = 0
+  if (running) {
+    startPlayback(a)
+    fadeTo(targetVolume(), 420)
+  }
+}
+
+export function getCurrentTrack(): MusicTrack {
+  return getTrack(trackId)
 }
 
 export function startMusic(nextMood: Mood = mood) {

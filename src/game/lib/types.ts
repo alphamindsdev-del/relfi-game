@@ -142,6 +142,16 @@ export type ApiUserStats = {
   avg_tokens_per_game: number
   correct_answers: number
   total_answers: number
+  seer_rounds?: number
+  seer_correct?: number
+}
+
+export type ApiUserProfile = ApiUserStats & {
+  seer_rounds: number
+  seer_correct: number
+  accuracy: number
+  global_rank: number | null
+  total_players: number
 }
 
 // ===== WebSocket Event Types =====
@@ -165,7 +175,7 @@ export type WsServerEvent =
   | { type: 'player:connection'; userId: string; status: 'connected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
   | { type: 'round:role_assigned'; role: Role }
-  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; categoryOptions: ApiCategory[]; timerSeconds: number; timerEnd?: number; roles?: Record<string, Role> }
+  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; categoryOptions: ApiCategory[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, Role> }
   | { type: 'seer:clue'; clueVariant: string; cluePayload?: string; clueType?: string; clueContent?: string }
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string }

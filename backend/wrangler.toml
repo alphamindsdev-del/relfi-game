@@ -42,6 +42,7 @@ new_sqlite_classes = ["RoomState"]
 
 [vars]
 ALLOWED_ORIGINS = "https://alphamindscommons.com,https://www.alphamindscommons.com,https://alphamindscommons.org,https://www.alphamindscommons.org"
+APP_URL = "https://relfi-game.alphamindsdev.workers.dev"
 
 [env]
 [env.production]

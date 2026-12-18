@@ -15,6 +15,15 @@ export const magicLinkSchema = z.object({
   email: z.string().email(),
 })
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(10),
+  password: z.string().min(8).max(128),
+})
+
 export const categorySchema = z.object({
   name: z.string().min(1).max(100),
   short_code: z.string().max(10).optional(),

@@ -3,6 +3,7 @@ import { relfiSocket } from '../lib/ws'
 import * as api from '../lib/api'
 import { apiCategoryToCategory } from '../lib/types'
 import { useAuth } from './auth-store'
+import { DEFAULT_TRACK_ID, getTrack, setTrack as applyMusicTrack } from '../audio/music'
 import type { Category, StatementCard, Player, PlayerRound, Phase, Role, WsPlayer, WsServerEvent } from '../lib/types'
 
 type Store = {
@@ -23,6 +24,7 @@ type Store = {
   round: Record<string, PlayerRound>
   soundOn: boolean
   musicOn: boolean
+  musicTrack: string
   clue: { variant: string; payload?: string; clueType?: string; clueContent?: string } | null
   timerSeconds: number
   timerEnd: number
@@ -43,6 +45,7 @@ type Store = {
   setPhase: (p: Phase) => void
   toggleSound: () => void
   toggleMusic: () => void
+  selectMusicTrack: (id: string) => void
   playAgain: () => Promise<void>
   connect: (roomId: string, ticket: string, roomCode?: string) => void
   disconnect: () => void
@@ -65,6 +68,11 @@ type Store = {
   applyWsEvent: (event: WsServerEvent) => void
 }
 
+const initialTrack =
+  typeof window !== 'undefined'
+    ? getTrack(localStorage.getItem('relfi_music_track') || DEFAULT_TRACK_ID).id
+    : DEFAULT_TRACK_ID
+
 export const useGame = create<Store>((set, get) => ({
   phase: 'landing',
   roomCode: '',
@@ -83,6 +91,7 @@ export const useGame = create<Store>((set, get) => ({
   round: {},
   soundOn: true,
   musicOn: true,
+  musicTrack: initialTrack,
   clue: null,
   timerSeconds: 45,
   timerEnd: 0,
@@ -101,6 +110,12 @@ export const useGame = create<Store>((set, get) => ({
   setPhase: (p) => set({ phase: p }),
   toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
   toggleMusic: () => set((s) => ({ musicOn: !s.musicOn })),
+  selectMusicTrack: (id) => {
+    const track = getTrack(id)
+    if (typeof window !== 'undefined') localStorage.setItem('relfi_music_track', track.id)
+    set({ musicTrack: track.id, musicOn: true })
+    applyMusicTrack(track.id)
+  },
 
   playAgain: async () => {
     const { deckId, mode, botCount } = get()
@@ -337,7 +352,7 @@ export const useGame = create<Store>((set, get) => ({
           round[p.id] = { playerId: p.id, role, locked: false, awarded: 0 }
         })
         const serverYouRole = roles[get().youId]
-        set({ phase: 'statement', cardId: undefined, statementText: event.statementText, statementImageUrl: event.statementImageUrl || '', roundIndex: event.roundNumber - 1, categories: cats, timerSeconds: event.timerSeconds, timerEnd: event.timerEnd || 0, round, clue: null, frictionExplanation: '', revealData: null, seerPicks: {}, lobbyCountdown: 0, youRole: serverYouRole || get().youRole })
+        set({ phase: 'statement', cardId: undefined, statementText: event.statementText, statementImageUrl: event.statementImageUrl || '', roundIndex: event.roundNumber - 1, categories: cats, timerSeconds: event.timerSeconds, timerEnd: event.timerEnd || 0, maxRounds: event.maxRounds || get().maxRounds, round, clue: null, frictionExplanation: '', revealData: null, seerPicks: {}, lobbyCountdown: 0, youRole: serverYouRole || get().youRole })
         break
       }
 

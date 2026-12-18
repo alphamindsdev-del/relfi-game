@@ -7,6 +7,7 @@ export type LandingPanel =
   | "login"
   | "signup"
   | "magic-link"
+  | "forgot"
   | "profile";
 
 type Ui = {

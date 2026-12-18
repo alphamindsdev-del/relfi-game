@@ -3,8 +3,15 @@ import { zValidator } from '@hono/zod-validator'
 import { signToken, verifyToken } from '../lib/jwt'
 import { generateId, generateMagicToken } from '../lib/ids'
 import { now, getUserByEmail, getUserByExternalAuth, createUser, getUserById } from '../lib/db'
-import { signupSchema, loginSchema, magicLinkSchema } from '../lib/validation'
+import {
+  signupSchema,
+  loginSchema,
+  magicLinkSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '../lib/validation'
 import { AppError } from '../lib/errors'
+import { sendEmail, isEmailConfigured, appUrl } from '../lib/email'
 import type { Env } from '../index'
 
 export const authRoutes = new Hono<{ Bindings: Env }>()
@@ -118,16 +125,118 @@ authRoutes.post('/magic-link', zValidator('json', magicLinkSchema), async (c) =>
     return c.json({ error: 'No account with that email', code: 'NOT_FOUND' }, 404)
   }
 
+  if (!isEmailConfigured(c.env)) {
+    return c.json(
+      { error: 'Email sign in is not set up yet. Sign in with your password.', code: 'EMAIL_NOT_CONFIGURED' },
+      503
+    )
+  }
+
   const token = generateMagicToken()
   await c.env.RELFI_MAGIC_TOKENS.put(`magic:${token}`, JSON.stringify({ email }), {
     expirationTtl: 900,
   })
 
-  // In production, send email via transactional email API
-  const magicUrl = `https://relfigames.com/api/auth/magic-link/verify?token=${token}`
-  console.log(`Magic link for ${email}: ${magicUrl}`)
+  const link = `${appUrl(c.env)}/magic-link?token=${encodeURIComponent(token)}`
+  const sent = await sendEmail(c.env, {
+    to: email,
+    subject: 'Your REL·FI sign in link',
+    html: emailHtml({
+      title: 'Your sign in link',
+      intro: 'Tap the button below to sign in to REL·FI. This link works once and expires in 15 minutes.',
+      link,
+      label: 'Sign in to REL·FI',
+    }),
+    text: `Sign in to REL·FI: ${link}\nThis link expires in 15 minutes.`,
+  })
 
-  return c.json({ message: 'Magic link sent if email exists' })
+  if (!sent) {
+    await c.env.RELFI_MAGIC_TOKENS.delete(`magic:${token}`)
+    return c.json({ error: 'Could not send the email. Try again in a moment.', code: 'EMAIL_FAILED' }, 502)
+  }
+
+  return c.json({ message: 'Magic link sent. Check your email.' })
+})
+
+authRoutes.post('/forgot-password', zValidator('json', forgotPasswordSchema), async (c) => {
+  const { email } = c.req.valid('json')
+  const genericMessage = 'If that email has an account, a reset link is on the way.'
+
+  const user = await getUserByEmail(c.env.DB, email)
+  if (!user || !user.password_hash) {
+    return c.json({ message: genericMessage })
+  }
+
+  if (!isEmailConfigured(c.env)) {
+    return c.json(
+      { error: 'Password reset email is not set up yet. Contact the game admin.', code: 'EMAIL_NOT_CONFIGURED' },
+      503
+    )
+  }
+
+  const token = generateMagicToken()
+  await c.env.RELFI_MAGIC_TOKENS.put(
+    `reset:${token}`,
+    JSON.stringify({ user_id: user.id, email }),
+    { expirationTtl: 1800 }
+  )
+
+  const link = `${appUrl(c.env)}/reset-password?token=${encodeURIComponent(token)}`
+  const sent = await sendEmail(c.env, {
+    to: email,
+    subject: 'Reset your REL·FI password',
+    html: emailHtml({
+      title: 'Reset your password',
+      intro:
+        'Tap the button below to choose a new password. This link works once and expires in 30 minutes. If you did not ask for this, you can ignore this email.',
+      link,
+      label: 'Choose a new password',
+    }),
+    text: `Reset your REL·FI password: ${link}\nThis link expires in 30 minutes.`,
+  })
+
+  if (!sent) {
+    await c.env.RELFI_MAGIC_TOKENS.delete(`reset:${token}`)
+    return c.json({ error: 'Could not send the email. Try again in a moment.', code: 'EMAIL_FAILED' }, 502)
+  }
+
+  return c.json({ message: genericMessage })
+})
+
+authRoutes.post('/reset-password', zValidator('json', resetPasswordSchema), async (c) => {
+  const { token, password } = c.req.valid('json')
+
+  const data = await c.env.RELFI_MAGIC_TOKENS.get(`reset:${token}`)
+  if (!data) {
+    return c.json({ error: 'This reset link is invalid or has expired.', code: 'INVALID_TOKEN' }, 400)
+  }
+
+  const { user_id } = JSON.parse(data) as { user_id: string; email?: string }
+  const user = await getUserById(c.env.DB, user_id)
+  if (!user) {
+    await c.env.RELFI_MAGIC_TOKENS.delete(`reset:${token}`)
+    return c.json({ error: 'Account not found.', code: 'NOT_FOUND' }, 404)
+  }
+
+  const passwordHash = await hashPassword(password, c.env)
+  await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+    .bind(passwordHash, user.id as string)
+    .run()
+  await c.env.RELFI_MAGIC_TOKENS.delete(`reset:${token}`)
+
+  const role = resolveRole(user.email as string | null, c.env, user.role as string | null)
+  const jwt = await signToken({ user_id: user.id as string, role }, c.env)
+
+  return c.json({
+    token: jwt,
+    user: {
+      id: user.id,
+      display_name: user.display_name,
+      email: user.email,
+      role,
+      avatar_url: user.avatar_url,
+    },
+  })
 })
 
 authRoutes.get('/magic-link/verify', async (c) => {
@@ -213,6 +322,24 @@ authRoutes.get('/embed-exchange', async (c) => {
   const jwt = await signToken({ user_id: user!.id as string, role }, c.env)
   return c.json({ token: jwt, user: { id: user!.id, display_name: user!.display_name, role } })
 })
+
+function emailHtml(input: { title: string; intro: string; link: string; label: string }): string {
+  return `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#fff6d6;font-family:Arial,Helvetica,sans-serif;color:#101012">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+    <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border:2px solid #101012;border-radius:20px;padding:28px">
+      <tr><td style="font-size:28px;font-weight:800;letter-spacing:-0.02em">REL·FI</td></tr>
+      <tr><td style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#555">Insight Games</td></tr>
+      <tr><td style="padding-top:20px;font-size:22px;font-weight:800">${input.title}</td></tr>
+      <tr><td style="padding-top:10px;font-size:15px;line-height:1.55;color:#333">${input.intro}</td></tr>
+      <tr><td style="padding-top:22px">
+        <a href="${input.link}" style="display:inline-block;background:#e5232e;color:#ffffff;text-decoration:none;font-weight:800;font-size:15px;padding:14px 22px;border-radius:14px;border:2px solid #101012">${input.label}</a>
+      </td></tr>
+      <tr><td style="padding-top:18px;font-size:12px;line-height:1.5;color:#666">If the button does not work, copy this link into your browser:<br><a href="${input.link}" style="color:#b3141d;word-break:break-all">${input.link}</a></td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`
+}
 
 async function hashPassword(password: string, env: Env): Promise<string> {
   const encoder = new TextEncoder()

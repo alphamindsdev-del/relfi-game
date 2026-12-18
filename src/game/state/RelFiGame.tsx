@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { BookOpen } from "lucide-react";
+import { BookOpen, X } from "lucide-react";
 
 import { SoundToggle } from "../components/SoundToggle";
 import { VoiceHeaderControl } from "../components/VoiceRoom";
 import { Background } from "../components/Background";
 import { AdminTools } from "../components/AdminTools";
 import { Avatar } from "../components/Avatar";
+import { ProfileContent } from "../components/ProfileContent";
 import { Landing } from "../screens/Landing";
 import { Lobby } from "../screens/Lobby";
 import { Statement } from "../screens/Statement";
@@ -24,6 +25,7 @@ import {
   ensureMusicPlaying,
   setIntensity,
   setMood,
+  setTrack as applyMusicTrack,
   startMusic,
   stopMusic,
   type Mood,
@@ -69,6 +71,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   const applyWsEvent = useGame((s) => s.applyWsEvent);
   const tryReconnect = useGame((s) => s.tryReconnect);
   const musicOn = useGame((s) => s.musicOn);
+  const musicTrack = useGame((s) => s.musicTrack);
   const soundOn = useGame((s) => s.soundOn);
   const roomCode = useGame((s) => s.roomCode);
   const roomId = useGame((s) => s.roomId);
@@ -79,6 +82,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   const initialized = useAuth((s) => s.initialized);
   const setLandingPanel = useUi((s) => s.setLandingPanel);
   const [armed, setArmed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     loadSession().catch(() => {});
@@ -137,6 +141,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
       unlockAudio();
       const state = useGame.getState();
       if (state.musicOn) {
+        applyMusicTrack(state.musicTrack);
         const nextMood = PHASE_MOOD[state.phase] ?? "intro";
         startMusic(nextMood);
         setMood(nextMood);
@@ -159,12 +164,13 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
     }
     const mood = PHASE_MOOD[phase] ?? "intro";
     unlockAudio();
+    applyMusicTrack(musicTrack);
     startMusic(mood);
     setMood(mood);
     setIntensity(
       phase === "statement" ? 0.62 : phase === "reveal" ? 0.95 : phase === "final" ? 0.8 : 0.3
     );
-  }, [armed, musicOn, phase]);
+  }, [armed, musicOn, phase, musicTrack]);
 
   // If the browser blocked the first play, retry inside the next tap or when
   // the page becomes visible again.
@@ -223,7 +229,12 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
               sfx.click();
             }}
           >
-            <span className="wordmark text-[1.6rem]">REL·FI</span>
+            <span className="flex flex-col leading-none">
+              <span className="wordmark text-[1.6rem]">REL·FI</span>
+              <span className="mt-1 font-label text-[6.5px] uppercase tracking-[0.24em] text-ink/70">
+                Insight Games
+              </span>
+            </span>
             {inGame && (
               <span className="ml-1.5 hidden items-center gap-2 sm:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-ink" />
@@ -243,6 +254,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
               to="/tutorial"
               title="How to play"
               aria-label="How to play"
+              data-tour="how-to-play"
               className="glass-panel grid h-9 w-9 place-items-center rounded-full text-ink transition-colors hover:bg-[#fff1a8]"
             >
               <BookOpen className="h-4 w-4" />
@@ -252,12 +264,15 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
             {user ? (
               <button
                 type="button"
+                data-tour="account"
                 onClick={() => {
                   sfx.click();
                   if (!inGame) setLandingPanel("profile");
+                  else setProfileOpen(true);
                 }}
                 className="ml-0.5 shrink-0 pr-0.5"
-                title={inGame ? user.display_name : "Your profile"}
+                title="Your profile"
+                aria-label="Open your profile"
               >
                 <Avatar
                   name={user.display_name}
@@ -270,6 +285,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
               !inGame && (
                 <button
                   type="button"
+                  data-tour="account"
                   onClick={() => {
                     sfx.click();
                     setLandingPanel("login");
@@ -301,6 +317,36 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
           {phase === "final" && <Final />}
         </motion.div>
       </AnimatePresence>
+
+      {profileOpen && user && (
+        <div
+          className="fixed inset-0 z-[65] grid place-items-center overflow-y-auto bg-black/60 px-3 py-6 backdrop-blur-sm"
+          onClick={() => setProfileOpen(false)}
+        >
+          <div
+            className="panel w-full max-w-lg p-4 sm:p-5"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Your profile"
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="font-display text-[1.5rem] font-extrabold leading-tight">
+                Your profile
+              </h2>
+              <button
+                type="button"
+                onClick={() => setProfileOpen(false)}
+                aria-label="Close profile"
+                className="grid h-8 w-8 place-items-center rounded-full border-2 border-ink bg-white text-ink shadow-[0_2px_0_#101012] transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] active:shadow-none"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ProfileContent onClose={() => setProfileOpen(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -23,6 +23,10 @@ import { useGame } from "../state/store";
 import { useAuth } from "../state/auth-store";
 import { useUi } from "../state/ui-store";
 import { sfx, unlockAudio } from "../audio/sound";
+import { MUSIC_TRACKS, getTrack } from "../audio/music";
+import { MusicPicker } from "../components/MusicPicker";
+import { ProfileContent } from "../components/ProfileContent";
+import { OnboardingTour, TOUR_START_EVENT } from "../components/OnboardingTour";
 import * as api from "../lib/api";
 import type { ApiDeck } from "../lib/types";
 
@@ -50,7 +54,6 @@ export function Landing() {
   const user = useAuth((s) => s.user);
   const login = useAuth((s) => s.login);
   const signup = useAuth((s) => s.signup);
-  const logout = useAuth((s) => s.logout);
   const authLoading = useAuth((s) => s.loading);
   const initialized = useAuth((s) => s.initialized);
 
@@ -61,12 +64,11 @@ export function Landing() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [profileName, setProfileName] = useState("");
-  const [profileAvatar, setProfileAvatar] = useState("");
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileError, setProfileError] = useState("");
-  const [profileSuccess, setProfileSuccess] = useState("");
   const [authError, setAuthError] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const musicTrack = useGame((s) => s.musicTrack);
+  const currentTrack = MUSIC_TRACKS.find((t) => t.id === musicTrack) || getTrack(musicTrack);
   const [decks, setDecks] = useState<ApiDeck[]>([]);
   const [decksLoading, setDecksLoading] = useState(false);
   const [deckError, setDeckError] = useState("");
@@ -114,15 +116,6 @@ export function Landing() {
   useEffect(() => {
     useGame.setState({ maxRounds: gameRounds });
   }, [gameRounds]);
-
-  useEffect(() => {
-    if (panel === "profile" && user) {
-      setProfileName(user.display_name);
-      setProfileAvatar(user.avatar_url || "");
-      setProfileError("");
-      setProfileSuccess("");
-    }
-  }, [panel, user]);
 
   function openPlay() {
     unlockAudio();
@@ -225,6 +218,20 @@ export function Landing() {
     }
   }
 
+  async function handleForgot(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    setAuthNotice("");
+    setResetLoading(true);
+    try {
+      const res = await api.requestPasswordReset(email);
+      setAuthNotice(res.message);
+    } catch (err: any) {
+      setAuthError(err.message || "Could not send the reset link");
+    }
+    setResetLoading(false);
+  }
+
   return (
     <div className="relative flex min-h-[100dvh] flex-col px-5 pb-8 pt-[5.25rem] md:px-8">
       <div className="mx-auto my-auto grid w-full max-w-5xl items-center gap-10 py-6 sm:gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20">
@@ -235,10 +242,6 @@ export function Landing() {
           transition={{ duration: 0.5 }}
           className="min-w-0"
         >
-          <div className="mb-4 inline-flex items-center gap-2 font-label text-[11px] uppercase tracking-[0.12em] text-ink">
-            <span className="h-2.5 w-2.5 border-2 border-ink bg-primary" />
-            Insight Games
-          </div>
           <h1 className="max-w-xl font-display text-[2.35rem] font-extrabold leading-[1.08] tracking-[-0.035em] sm:text-[2.9rem] lg:text-[3.3rem]">
             Map the Fiction.
             <span className="block text-primary [text-shadow:0.055em_0.055em_0_#1FC8DC]">Flip To Facts.</span>
@@ -259,6 +262,7 @@ export function Landing() {
             <div className="flex flex-col gap-3">
               <button
                 onClick={openPlay}
+                data-tour="play"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-5 py-4 font-display text-[17px] font-bold uppercase tracking-[0.04em] text-primary-foreground sm:text-lg"
               >
                 <Play className="h-5 w-5" fill="currentColor" />
@@ -270,6 +274,7 @@ export function Landing() {
                   sfx.click();
                   setPanel("join");
                 }}
+                data-tour="join"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-white px-5 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-ink transition-colors hover:bg-[#fff1a8] active:translate-y-[2px] sm:text-base"
               >
                 <LogIn className="h-4 w-4" />
@@ -277,6 +282,7 @@ export function Landing() {
               </button>
               <Link
                 to="/leaderboard"
+                data-tour="leaderboard"
                 className="mt-1 inline-flex items-center justify-center gap-1.5 py-1 font-label text-[11px] uppercase tracking-[0.08em] text-ink underline decoration-primary decoration-2 underline-offset-4 transition-colors hover:text-primary"
               >
                 <Trophy className="h-4 w-4" />
@@ -431,6 +437,10 @@ export function Landing() {
                         </div>
                       </div>
                     </div>
+                    <div className="mt-4 border-t-2 border-ink/10 pt-3">
+                      <div className="eyebrow mb-2">Soundtrack · pick your vibe</div>
+                      <MusicPicker columns={1} />
+                    </div>
                   </details>
 
                   {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
@@ -511,13 +521,87 @@ export function Landing() {
                 Sign in
               </button>
               <div className="mt-1 flex flex-col gap-2 text-center text-xs font-bold">
-                <button type="button" onClick={() => setPanel("signup")} className="text-muted-foreground hover:text-foreground">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError("");
+                    setAuthNotice("");
+                    setPanel("forgot");
+                  }}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Forgot password?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError("");
+                    setAuthNotice("");
+                    setPanel("signup");
+                  }}
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   No account? Create one
                 </button>
-                <button type="button" onClick={() => setPanel("magic-link")} className="text-muted-foreground hover:text-foreground">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError("");
+                    setAuthNotice("");
+                    setPanel("magic-link");
+                  }}
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   <Mail className="mr-1 inline h-3 w-3" /> Send me a magic link
                 </button>
               </div>
+            </form>
+          )}
+
+          {panel === "forgot" && (
+            <form onSubmit={handleForgot} className="flex flex-col gap-3">
+              <PanelHeader
+                title="Forgot password"
+                onBack={() => {
+                  setAuthError("");
+                  setAuthNotice("");
+                  setPanel("login");
+                }}
+              />
+              <p className="text-sm text-muted-foreground">
+                Type your email. We will send you a link to choose a new password.
+              </p>
+              <Field label="Email">
+                <input
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[#e5e5e5] bg-white px-4 py-3 text-sm outline-none focus:border-primary"
+                  required
+                />
+              </Field>
+              {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
+              {authNotice && <p className="text-xs font-bold text-[#08717d]">{authNotice}</p>}
+              <button
+                type="submit"
+                disabled={!email || resetLoading}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-50"
+              >
+                {resetLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Send reset link
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthError("");
+                  setAuthNotice("");
+                  setPanel("login");
+                }}
+                className="text-center text-xs font-bold text-muted-foreground hover:text-foreground"
+              >
+                Back to sign in
+              </button>
             </form>
           )}
 
@@ -526,16 +610,24 @@ export function Landing() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 setAuthError("");
+                setAuthNotice("");
                 try {
-                  await api.requestMagicLink(email);
-                  setAuthError("Magic link sent. Check your email.");
+                  const res = await api.requestMagicLink(email);
+                  setAuthNotice(res.message || "Magic link sent. Check your email.");
                 } catch (err: any) {
                   setAuthError(err.message);
                 }
               }}
               className="flex flex-col gap-3"
             >
-              <PanelHeader title="Magic link" onBack={() => setPanel("login")} />
+              <PanelHeader
+                title="Magic link"
+                onBack={() => {
+                  setAuthError("");
+                  setAuthNotice("");
+                  setPanel("login");
+                }}
+              />
               <p className="text-sm text-muted-foreground">
                 We will email you a one tap sign in link. No password needed.
               </p>
@@ -548,7 +640,8 @@ export function Landing() {
                   required
                 />
               </Field>
-              {authError && <p className="text-xs font-bold text-[#08717d]">{authError}</p>}
+              {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
+              {authNotice && <p className="text-xs font-bold text-[#08717d]">{authNotice}</p>}
               <button
                 type="submit"
                 disabled={!email}
@@ -613,100 +706,32 @@ export function Landing() {
           )}
 
           {panel === "profile" && user && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setProfileError("");
-                setProfileSuccess("");
-                setProfileLoading(true);
-                try {
-                  await api.updateMe({
-                    display_name: profileName,
-                    avatar_url: profileAvatar || undefined,
-                  });
-                  setProfileSuccess("Profile updated.");
-                  sfx.correct();
-                } catch (err: any) {
-                  setProfileError(err.message || "Failed to update profile");
-                }
-                setProfileLoading(false);
-              }}
-              className="flex flex-col gap-3"
-            >
+            <div className="flex flex-col gap-3">
               <PanelHeader title="Your profile" onBack={() => setPanel("idle")} />
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-ink bg-cyan-brand text-ink">
-                  <Check className="h-5 w-5" strokeWidth={3} />
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">{user.display_name}</div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                    {user.role === "admin" ? "Admin account" : "Signed in"}
-                  </div>
-                </div>
-              </div>
-              <Field label="Display name">
-                <input
-                  type="text"
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                  className="w-full rounded-xl border-2 border-[#e5e5e5] bg-white px-4 py-3 text-sm outline-none focus:border-primary"
-                  required
-                  minLength={1}
-                  maxLength={50}
-                />
-              </Field>
-              <Field label="Avatar URL (optional)">
-                <input
-                  type="url"
-                  value={profileAvatar}
-                  placeholder="https://…"
-                  onChange={(e) => setProfileAvatar(e.target.value)}
-                  className="w-full rounded-xl border-2 border-[#e5e5e5] bg-white px-4 py-3 text-sm outline-none focus:border-primary"
-                />
-              </Field>
-              {profileError && <p className="text-xs text-destructive">{profileError}</p>}
-              {profileSuccess && <p className="text-xs font-bold text-[#08717d]">{profileSuccess}</p>}
-              <button
-                type="submit"
-                disabled={profileLoading}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
-              >
-                {profileLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Settings className="h-4 w-4" />}
-                Save changes
-              </button>
-              <div className="flex items-center justify-center gap-4 text-xs font-bold">
-                {user.role === "admin" && (
-                  <Link to="/admin" className="text-muted-foreground hover:text-foreground">
-                    Admin
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    logout();
-                    setPanel("idle");
-                  }}
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  Sign out
-                </button>
-              </div>
-            </form>
+              <ProfileContent
+                onClose={() => setPanel("idle")}
+                showTourReplay
+                onReplayTour={() => {
+                  setPanel("idle");
+                  setTimeout(() => window.dispatchEvent(new Event(TOUR_START_EVENT)), 120);
+                }}
+              />
+            </div>
           )}
         </motion.div>
       </div>
       <footer className="mx-auto mt-6 w-full max-w-5xl pb-1 text-center text-[10px] font-medium leading-relaxed text-ink/55">
-        Music: “Funky Gameplay” by Eric Matyas ·{" "}
+        Music: “{currentTrack.title}” by {currentTrack.artist} ·{" "}
         <a
-          href="https://soundimage.org/action/"
+          href={currentTrack.sourceUrl}
           target="_blank"
           rel="noreferrer"
           className="underline decoration-ink/30 underline-offset-2 transition-colors hover:text-ink"
         >
-          soundimage.org
+          {currentTrack.sourceName}
         </a>
       </footer>
+      <OnboardingTour active={panel === "idle"} />
     </div>
   );
 }

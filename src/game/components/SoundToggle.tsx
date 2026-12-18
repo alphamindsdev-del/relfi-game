@@ -14,7 +14,7 @@ export function SoundToggle() {
   const toggleMusic = useGame((s) => s.toggleMusic);
 
   return (
-    <div className="glass-panel flex h-9 items-center gap-0.5 rounded-full p-1">
+    <div data-tour="sound" className="glass-panel flex h-9 items-center gap-0.5 rounded-full p-1">
       <button
         type="button"
         onClick={() => {
