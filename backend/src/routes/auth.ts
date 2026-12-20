@@ -12,6 +12,7 @@ import {
 } from '../lib/validation'
 import { AppError } from '../lib/errors'
 import { sendEmail, isEmailConfigured, appUrl } from '../lib/email'
+import { checkEmailRateLimit, tooManyRequests } from '../lib/rateLimit'
 import type { Env } from '../index'
 
 export const authRoutes = new Hono<{ Bindings: Env }>()
@@ -120,6 +121,9 @@ authRoutes.post('/login', zValidator('json', loginSchema), async (c) => {
 authRoutes.post('/magic-link', zValidator('json', magicLinkSchema), async (c) => {
   const { email } = c.req.valid('json')
 
+  const limit = await checkEmailRateLimit(c.env, c.req.raw.headers, email)
+  if (!limit.allowed) return tooManyRequests(c, limit.retryAfter)
+
   const user = await getUserByEmail(c.env.DB, email)
   if (!user) {
     return c.json({ error: 'No account with that email', code: 'NOT_FOUND' }, 404)
@@ -161,6 +165,9 @@ authRoutes.post('/magic-link', zValidator('json', magicLinkSchema), async (c) =>
 authRoutes.post('/forgot-password', zValidator('json', forgotPasswordSchema), async (c) => {
   const { email } = c.req.valid('json')
   const genericMessage = 'If that email has an account, a reset link is on the way.'
+
+  const limit = await checkEmailRateLimit(c.env, c.req.raw.headers, email)
+  if (!limit.allowed) return tooManyRequests(c, limit.retryAfter)
 
   const user = await getUserByEmail(c.env.DB, email)
   if (!user || !user.password_hash) {

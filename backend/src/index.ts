@@ -57,6 +57,8 @@ function isAllowedOrigin(origin: string, env: Env): boolean {
   const allowed = [
     'https://relfigames.com',
     'https://www.relfigames.com',
+    'https://rel-figame.com',
+    'https://www.rel-figame.com',
     'https://*.alphaminds.com',
     'https://*.alphamindsdev.workers.dev',
     'https://*.workers.dev',
