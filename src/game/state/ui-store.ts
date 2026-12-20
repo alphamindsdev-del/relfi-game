@@ -6,6 +6,7 @@ export type LandingPanel =
   | "join"
   | "login"
   | "signup"
+  | "guest"
   | "magic-link"
   | "forgot"
   | "profile";

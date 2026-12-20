@@ -23,6 +23,8 @@ import { useVoiceRoom } from "../voice/voice-store";
 import { sfx, unlockAudio } from "../audio/sound";
 import {
   ensureMusicPlaying,
+  resumeMusic,
+  suspendMusic,
   setIntensity,
   setMood,
   setTrack as applyMusicTrack,
@@ -173,21 +175,37 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   }, [armed, musicOn, phase, musicTrack]);
 
   // If the browser blocked the first play, retry inside the next tap or when
-  // the page becomes visible again.
+  // the page becomes visible again. Hidden tabs and closed pages pause the
+  // song at once, so it never plays on in the background.
   useEffect(() => {
     if (!armed) return;
     const retry = () => {
       if (useGame.getState().musicOn) ensureMusicPlaying();
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible") retry();
+      if (document.visibilityState === "visible") {
+        if (useGame.getState().musicOn) resumeMusic();
+        retry();
+      } else {
+        suspendMusic();
+      }
+    };
+    const onPageHide = () => suspendMusic();
+    const onPageShow = () => {
+      if (useGame.getState().musicOn) retry();
     };
     window.addEventListener("pointerdown", retry, true);
     window.addEventListener("keydown", retry, true);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("beforeunload", onPageHide);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("pointerdown", retry, true);
       window.removeEventListener("keydown", retry, true);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("beforeunload", onPageHide);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [armed]);

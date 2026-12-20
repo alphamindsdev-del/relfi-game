@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { computeScores, type Mode, type Decision } from './scoring'
 import { createVoiceMeeting } from '../lib/realtimekit'
+import { storeGet, storeDelete } from '../lib/store'
 
 export type Phase = 'lobby' | 'role_assignment' | 'statement_revealed' | 'reveal' | 'leaderboard' | 'game_ended'
 
@@ -25,6 +26,7 @@ interface CardData {
   id: string
   statement_text: string
   statement_image_url?: string
+  statement_video_url?: string
   correct_category_id: string
   clue_variant: string
   clue_payload?: string
@@ -47,6 +49,7 @@ interface RoomStorage {
   currentCardId?: string
   statementText?: string
   statementImageUrl?: string
+  statementVideoUrl?: string
   correctCategoryId?: string
   frictionExplanation?: string
   currentRoundNumber?: number
@@ -68,13 +71,13 @@ interface RoomStorage {
 
 type ServerEvent =
   | { type: 'room:state'; state: any }
-  | { type: 'player:joined'; userId: string; displayName: string; avatarUrl?: string }
+  | { type: 'player:joined'; userId: string; displayName: string; avatarUrl?: string; ready?: boolean }
   | { type: 'player:profile'; userId: string; displayName: string; avatarUrl?: string }
   | { type: 'player:left'; userId: string }
   | { type: 'player:connection'; userId: string; status: 'connected' | 'disconnected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
   | { type: 'round:role_assigned'; role: 'seer' | 'skeptic' | 'solo' }
-  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; categoryOptions: any[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, 'seer' | 'skeptic' | 'solo'> }
+  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; statementVideoUrl?: string; categoryOptions: any[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, 'seer' | 'skeptic' | 'solo'> }
   | { type: 'seer:clue'; clueVariant: string; cluePayload?: string; clueType?: string; clueContent?: string }
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string; pick?: string }
@@ -249,7 +252,7 @@ export class RoomState extends DurableObject {
 
     const url = new URL(request.url)
     const code = url.searchParams.get('code') || ''
-    const roomId = await this.env.RELFI_ROOM_CODES.get(`code:${code.toUpperCase()}`)
+    const roomId = await storeGet(this.env.DB, `code:${code.toUpperCase()}`)
     if (!roomId) {
       server.close(4001, 'Room not found')
       return new Response(null, { status: 101, webSocket: client })
@@ -283,12 +286,12 @@ export class RoomState extends DurableObject {
     let roomId = ''
 
     if (ticket) {
-      const ticketData = await this.env.RELFI_WS_TICKETS?.get(`ticket:${ticket}`)
+      const ticketData = await storeGet(this.env.DB, `ticket:${ticket}`)
       if (ticketData) {
         const parsed = JSON.parse(ticketData)
         userId = parsed.user_id
         roomId = parsed.room_id
-        await this.env.RELFI_WS_TICKETS?.delete(`ticket:${ticket}`)
+        await storeDelete(this.env.DB, `ticket:${ticket}`)
       }
     }
 
@@ -315,7 +318,7 @@ export class RoomState extends DurableObject {
         existing.disconnectedAt = undefined
         this.broadcast({ type: 'player:connection', userId, status: 'reconnecting' })
 
-        if (existing.role === 'seer' && this.storage.phase === 'statement_revealed') {
+        if ((existing.role === 'seer' || existing.role === 'solo') && this.storage.phase === 'statement_revealed') {
           seerNeedsClue = true
         }
       } else {
@@ -323,13 +326,18 @@ export class RoomState extends DurableObject {
           userId,
           displayName: `Player ${this.storage.players.length + 1}`,
           connected: true,
-          ready: false,
+          ready: true,
           locked: false,
           tokens: 0,
         }
+        // A player who joins while a round is running takes a seat right away:
+        // in solo they answer alone, in Seer modes they join as a skeptic.
+        if (this.storage.phase === 'statement_revealed') {
+          player.role = this.storage.mode === 'solo' ? 'solo' : 'skeptic'
+        }
         this.storage.players.push(player)
         isNewPlayer = true
-        this.broadcast({ type: 'player:joined', userId, displayName: player.displayName, avatarUrl: player.avatarUrl })
+        this.broadcast({ type: 'player:joined', userId, displayName: player.displayName, avatarUrl: player.avatarUrl, ready: player.ready })
       }
     })
 
@@ -370,6 +378,19 @@ export class RoomState extends DurableObject {
     // A reload on the reveal must not leave the player on "Revealing the answer...".
     if (this.storage.phase === 'reveal' && this.storage.lastReveal) {
       this.sendTo(server, { type: 'round:reveal', ...this.storage.lastReveal })
+    }
+
+    // A late joiner who lands mid-round gets the full round package so they
+    // can play the rest of the round, not sit on a blank screen.
+    if (isNewPlayer && this.storage.phase === 'statement_revealed') {
+      const joined = this.storage.players.find((p) => p.userId === userId)
+      if (joined?.role) {
+        this.sendTo(server, { type: 'round:role_assigned', role: joined.role })
+      }
+      await this.sendCurrentRound(server)
+      if (joined?.role === 'seer' || joined?.role === 'solo') {
+        await this.sendSeerClue(server)
+      }
     }
 
     server.addEventListener('message', async (msg: MessageEvent) => {
@@ -455,7 +476,7 @@ export class RoomState extends DurableObject {
           isBot: true,
         }
         this.storage.players.push(bot)
-        this.broadcast({ type: 'player:joined', userId: bot.userId, displayName: bot.displayName })
+        this.broadcast({ type: 'player:joined', userId: bot.userId, displayName: bot.displayName, ready: bot.ready })
         this.broadcast({ type: 'room:state', state: this.getSanitizedState() })
         break
       }
@@ -639,6 +660,7 @@ export class RoomState extends DurableObject {
 
     this.storage.statementText = card.statement_text
     this.storage.statementImageUrl = card.statement_image_url || ''
+    this.storage.statementVideoUrl = card.statement_video_url || ''
     this.storage.correctCategoryId = card.correct_category_id
     this.storage.frictionExplanation = card.friction_explanation || ''
     this.storage.currentRoundNumber = this.storage.roundIndex + 1
@@ -665,12 +687,15 @@ export class RoomState extends DurableObject {
     this.storage.phase = 'statement_revealed'
     this.storage.roundStartTime = Date.now()
     this.storage.timerEnd = Date.now() + this.storage.timerSeconds * 1000
+    await this.env.DB.prepare("UPDATE rooms SET status = 'in_progress' WHERE id = ? AND status = 'lobby'")
+      .bind(this.storage.roomId).run().catch(() => {})
 
     this.broadcast({
       type: 'round:started',
       roundNumber: this.storage.roundIndex + 1,
       statementText: card.statement_text,
       statementImageUrl: card.statement_image_url || '',
+      statementVideoUrl: card.statement_video_url || '',
       categoryOptions: this.storage.categoryOptions,
       timerSeconds: this.storage.timerSeconds,
       timerEnd: this.storage.timerEnd,
@@ -683,7 +708,9 @@ export class RoomState extends DurableObject {
     })
 
     for (const player of this.storage.players) {
-      if (player.role === 'seer' && player.connected) {
+      // The Seer sees a clue in Seer modes. In Solo the player is both Seer and
+      // Skeptic, so the clue goes to them too when the card has one.
+      if ((player.role === 'seer' || player.role === 'solo') && player.connected) {
         const ws = this.sockets.get(player.userId)
         if (ws) {
           this.sendTo(ws, {
@@ -701,6 +728,42 @@ export class RoomState extends DurableObject {
     this.storage.roundIndex++
     this.scheduleBotAnswers()
     await this.persist()
+  }
+
+  /** Send the running round to one socket (used when a player joins late). */
+  private async sendCurrentRound(ws: WebSocket) {
+    const db = this.env.DB
+    const card = this.storage.currentCardId
+      ? ((await db.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(this.storage.currentCardId).first()) as CardData | null)
+      : null
+    this.sendTo(ws, {
+      type: 'round:started',
+      roundNumber: this.storage.currentRoundNumber || this.storage.roundIndex,
+      statementText: card?.statement_text ?? this.storage.statementText ?? '',
+      statementImageUrl: card?.statement_image_url || this.storage.statementImageUrl || '',
+      statementVideoUrl: (card as any)?.statement_video_url || '',
+      categoryOptions: this.storage.categoryOptions,
+      timerSeconds: this.storage.timerSeconds,
+      timerEnd: this.storage.timerEnd,
+      maxRounds: this.storage.maxRounds,
+      roles: Object.fromEntries(
+        this.storage.players
+          .filter((p) => p.role !== undefined)
+          .map((p) => [p.userId, p.role as 'seer' | 'skeptic' | 'solo'])
+      ),
+      // The Seer's mapping is public the moment they lock in, and locked
+      // players stay locked. Send both so a late joiner sees what the table sees.
+      seerPicks: Object.fromEntries(
+        this.storage.players
+          .filter((p) => p.role === 'seer' && p.pick)
+          .map((p) => [p.userId, p.pick as string])
+      ),
+      locked: Object.fromEntries(
+        this.storage.players
+          .filter((p) => p.locked)
+          .map((p) => [p.userId, { pick: p.role === 'seer' ? p.pick : undefined }])
+      ),
+    } as any)
   }
 
   /**
@@ -872,8 +935,20 @@ export class RoomState extends DurableObject {
         Math.floor((this.storage.roundStartTime || Date.now()) / 1000), timestamp
       ).run()
 
+      // Guests never keep history or tokens: skip them when saving the round.
+      const humanIds = this.storage.players.filter((p) => !p.isBot).map((p) => p.userId)
+      const guestIds = new Set<string>()
+      if (humanIds.length > 0) {
+        try {
+          const marks = humanIds.map(() => '?').join(',')
+          const rows = await db.prepare(`SELECT id FROM users WHERE is_guest = 1 AND id IN (${marks})`)
+            .bind(...humanIds).all()
+          for (const row of (rows.results || []) as any[]) guestIds.add(row.id)
+        } catch {}
+      }
+
       for (const p of this.storage.players) {
-        if (p.isBot) continue
+        if (p.isBot || guestIds.has(p.userId)) continue
         if (!p.connected && p.pick === undefined && tokensAwarded[p.userId] === undefined) continue
         const decisionMap: Record<string, string> = { follow: 'followed_seer', solo: 'went_solo' }
         await db.prepare(
@@ -886,6 +961,11 @@ export class RoomState extends DurableObject {
 
       for (const p of this.storage.players) {
         if (p.isBot) continue
+        if (guestIds.has(p.userId)) {
+          await db.prepare('UPDATE room_players SET total_tokens = 0 WHERE room_id = ? AND user_id = ?')
+            .bind(this.storage.roomId, p.userId).run()
+          continue
+        }
         if (!p.connected && p.tokens === 0 && p.pick === undefined) continue
         await db.prepare('UPDATE room_players SET total_tokens = ? WHERE room_id = ? AND user_id = ?')
           .bind(p.tokens, this.storage.roomId, p.userId).run()
@@ -1007,6 +1087,7 @@ export class RoomState extends DurableObject {
       phase: this.storage.phase,
       mode: this.storage.mode,
       hostUserId: this.storage.hostUserId,
+      statementVideoUrl: (this.storage as any).statementVideoUrl || '',
       players: this.storage.players.map((p) => ({
         userId: p.userId,
         displayName: p.displayName,

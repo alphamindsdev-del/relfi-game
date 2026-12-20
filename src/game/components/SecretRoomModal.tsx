@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Eye, EyeOff, ImageIcon } from "lucide-react";
+import { Eye, EyeOff, Film, ImageIcon } from "lucide-react";
 import { CategoryChip } from "./CategoryChip";
 import type { Category, ClueVariant } from "../lib/types";
 
@@ -8,11 +8,13 @@ export function SecretRoomModal({
   onClose,
   clue,
   categories,
+  audienceLabel = "Seer only",
 }: {
   open: boolean;
   onClose: () => void;
   clue: ClueVariant;
   categories: Category[];
+  audienceLabel?: string;
 }) {
   return (
     <AnimatePresence>
@@ -54,7 +56,7 @@ export function SecretRoomModal({
                   <Eye className="h-3.5 w-3.5" /> Review now
                 </div>
                 <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-primary">
-                  Seer only
+                  {audienceLabel}
                 </span>
               </div>
 
@@ -113,6 +115,25 @@ export function SecretRoomModal({
                           This pattern is no longer in the deck.
                         </p>
                       )}
+                    </div>
+                  </div>
+                )}
+                {clue.kind === "video" && (
+                  <div>
+                    <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                      <Film className="h-3.5 w-3.5" />
+                      Video clue
+                    </div>
+                    <div className="overflow-hidden rounded-2xl border border-primary/20 bg-card">
+                      <video
+                        src={clue.url}
+                        className="h-auto max-h-72 w-full object-contain"
+                        controls
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                      />
                     </div>
                   </div>
                 )}

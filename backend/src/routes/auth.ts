@@ -9,10 +9,12 @@ import {
   magicLinkSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  guestSchema,
 } from '../lib/validation'
 import { AppError } from '../lib/errors'
 import { sendEmail, isEmailConfigured, appUrl } from '../lib/email'
-import { checkEmailRateLimit, tooManyRequests } from '../lib/rateLimit'
+import { checkEmailRateLimit, checkKeyRateLimit, tooManyRequests } from '../lib/rateLimit'
+import { storeGet, storePut, storeDelete } from '../lib/store'
 import type { Env } from '../index'
 
 export const authRoutes = new Hono<{ Bindings: Env }>()
@@ -118,6 +120,60 @@ authRoutes.post('/login', zValidator('json', loginSchema), async (c) => {
   })
 })
 
+/**
+ * Guest play: no email, no password, no long term record.
+ *
+ * A guest gets a normal short session token so rooms and sockets work. The
+ * account row is marked `is_guest = 1`: tokens and answers are never saved for
+ * guests, they stay off the leaderboard, and rows older than 24 hours are
+ * deleted whenever the next guest arrives.
+ */
+authRoutes.post('/guest', zValidator('json', guestSchema), async (c) => {
+  const { display_name } = c.req.valid('json') as { display_name: string }
+
+  const ip = (c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0] || 'unknown').trim()
+  const limit = await checkKeyRateLimit(c.env, `rl:guest:${ip}`, { limit: 20, windowSeconds: 3600 })
+  if (!limit.allowed) return tooManyRequests(c, limit.retryAfter)
+
+  // Remove guest rows from the last 24 hours that are now out of date. Their
+  // history disappears with them.
+  try {
+    const cutoff = now() - 24 * 60 * 60
+    await c.env.DB.prepare(
+      'DELETE FROM round_answers WHERE user_id IN (SELECT id FROM users WHERE is_guest = 1 AND created_at < ?)'
+    ).bind(cutoff).run()
+    await c.env.DB.prepare(
+      'DELETE FROM room_players WHERE user_id IN (SELECT id FROM users WHERE is_guest = 1 AND created_at < ?)'
+    ).bind(cutoff).run()
+    await c.env.DB.prepare('DELETE FROM users WHERE is_guest = 1 AND created_at < ?').bind(cutoff).run()
+  } catch (e) {
+    console.error('Guest cleanup failed:', e)
+  }
+
+  const id = generateId()
+  const createdAt = now()
+  await createUser(c.env.DB, {
+    id,
+    display_name,
+    email: null,
+    role: 'player',
+    external_auth_source: 'guest',
+    password_hash: null,
+    created_at: createdAt,
+  })
+  await c.env.DB.prepare('UPDATE users SET is_guest = 1 WHERE id = ?').bind(id).run()
+
+  const token = await signToken({ user_id: id, role: 'player' }, c.env)
+  return c.json(
+    {
+      token,
+      user: { id, display_name, email: null, role: 'player', is_guest: 1 },
+      notice: 'Guest play: your points and history are not saved.',
+    },
+    201
+  )
+})
+
 authRoutes.post('/magic-link', zValidator('json', magicLinkSchema), async (c) => {
   const { email } = c.req.valid('json')
 
@@ -137,9 +193,7 @@ authRoutes.post('/magic-link', zValidator('json', magicLinkSchema), async (c) =>
   }
 
   const token = generateMagicToken()
-  await c.env.RELFI_MAGIC_TOKENS.put(`magic:${token}`, JSON.stringify({ email }), {
-    expirationTtl: 900,
-  })
+  await storePut(c.env.DB, `magic:${token}`, JSON.stringify({ email }), 900)
 
   const link = `${appUrl(c.env)}/magic-link?token=${encodeURIComponent(token)}`
   const sent = await sendEmail(c.env, {
@@ -155,7 +209,7 @@ authRoutes.post('/magic-link', zValidator('json', magicLinkSchema), async (c) =>
   })
 
   if (!sent) {
-    await c.env.RELFI_MAGIC_TOKENS.delete(`magic:${token}`)
+    await storeDelete(c.env.DB, `magic:${token}`)
     return c.json({ error: 'Could not send the email. Try again in a moment.', code: 'EMAIL_FAILED' }, 502)
   }
 
@@ -182,11 +236,7 @@ authRoutes.post('/forgot-password', zValidator('json', forgotPasswordSchema), as
   }
 
   const token = generateMagicToken()
-  await c.env.RELFI_MAGIC_TOKENS.put(
-    `reset:${token}`,
-    JSON.stringify({ user_id: user.id, email }),
-    { expirationTtl: 1800 }
-  )
+  await storePut(c.env.DB, `reset:${token}`, JSON.stringify({ user_id: user.id, email }), 1800)
 
   const link = `${appUrl(c.env)}/reset-password?token=${encodeURIComponent(token)}`
   const sent = await sendEmail(c.env, {
@@ -203,7 +253,7 @@ authRoutes.post('/forgot-password', zValidator('json', forgotPasswordSchema), as
   })
 
   if (!sent) {
-    await c.env.RELFI_MAGIC_TOKENS.delete(`reset:${token}`)
+    await storeDelete(c.env.DB, `reset:${token}`)
     return c.json({ error: 'Could not send the email. Try again in a moment.', code: 'EMAIL_FAILED' }, 502)
   }
 
@@ -213,7 +263,7 @@ authRoutes.post('/forgot-password', zValidator('json', forgotPasswordSchema), as
 authRoutes.post('/reset-password', zValidator('json', resetPasswordSchema), async (c) => {
   const { token, password } = c.req.valid('json')
 
-  const data = await c.env.RELFI_MAGIC_TOKENS.get(`reset:${token}`)
+  const data = await storeGet(c.env.DB, `reset:${token}`)
   if (!data) {
     return c.json({ error: 'This reset link is invalid or has expired.', code: 'INVALID_TOKEN' }, 400)
   }
@@ -221,7 +271,7 @@ authRoutes.post('/reset-password', zValidator('json', resetPasswordSchema), asyn
   const { user_id } = JSON.parse(data) as { user_id: string; email?: string }
   const user = await getUserById(c.env.DB, user_id)
   if (!user) {
-    await c.env.RELFI_MAGIC_TOKENS.delete(`reset:${token}`)
+    await storeDelete(c.env.DB, `reset:${token}`)
     return c.json({ error: 'Account not found.', code: 'NOT_FOUND' }, 404)
   }
 
@@ -229,7 +279,7 @@ authRoutes.post('/reset-password', zValidator('json', resetPasswordSchema), asyn
   await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
     .bind(passwordHash, user.id as string)
     .run()
-  await c.env.RELFI_MAGIC_TOKENS.delete(`reset:${token}`)
+  await storeDelete(c.env.DB, `reset:${token}`)
 
   const role = resolveRole(user.email as string | null, c.env, user.role as string | null)
   const jwt = await signToken({ user_id: user.id as string, role }, c.env)
@@ -252,12 +302,12 @@ authRoutes.get('/magic-link/verify', async (c) => {
     return c.json({ error: 'Missing token', code: 'INVALID_REQUEST' }, 400)
   }
 
-  const data = await c.env.RELFI_MAGIC_TOKENS.get(`magic:${token}`)
+  const data = await storeGet(c.env.DB, `magic:${token}`)
   if (!data) {
     return c.json({ error: 'Invalid or expired token', code: 'INVALID_TOKEN' }, 401)
   }
 
-  await c.env.RELFI_MAGIC_TOKENS.delete(`magic:${token}`)
+  await storeDelete(c.env.DB, `magic:${token}`)
 
   const { email } = JSON.parse(data)
   const user = await getUserByEmail(c.env.DB, email)

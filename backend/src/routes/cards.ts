@@ -24,12 +24,22 @@ function computeClueFields(data: {
   } else if (clueType === 'image') {
     clueVariant = 'image_clue'
     cluePayload = data.clue_content || null
+  } else if (clueType === 'video') {
+    clueVariant = 'video_clue'
+    cluePayload = data.clue_content || null
   } else if (clueType === 'none') {
     clueVariant = 'none'
     cluePayload = null
   }
 
   return { clue_variant: clueVariant, clue_payload: cluePayload, clue_type: clueType, clue_content: data.clue_content || null }
+}
+
+async function linkAnswerToDeck(env: Env, deckId: string, categoryId: string) {
+  // A deck with no linked patterns cannot run a round. Link the answer used.
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO deck_categories (deck_id, category_id) VALUES (?, ?)'
+  ).bind(deckId, categoryId).run()
 }
 
 cardsRoutes.post('/:id/cards', AuthMiddleware, AdminOnly, zValidator('json', cardSchema), async (c) => {
@@ -41,8 +51,9 @@ cardsRoutes.post('/:id/cards', AuthMiddleware, AdminOnly, zValidator('json', car
 
   const hasText = (data.statement_text || '').trim().length > 0
   const hasImage = !!data.statement_image_url
-  if (!hasText && !hasImage) {
-    return c.json({ error: 'Provide a statement text or statement image', code: 'INVALID_REQUEST' }, 400)
+  const hasVideo = !!data.statement_video_url
+  if (!hasText && !hasImage && !hasVideo) {
+    return c.json({ error: 'Add statement text, an image or a video.', code: 'INVALID_REQUEST' }, 400)
   }
 
   const { clue_variant, clue_payload, clue_type, clue_content } = computeClueFields(data)
@@ -54,13 +65,15 @@ cardsRoutes.post('/:id/cards', AuthMiddleware, AdminOnly, zValidator('json', car
   const sortOrder = nextRow?.next_order || 1
 
   await c.env.DB.prepare(
-    `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+    `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, statement_video_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
   ).bind(
-    id, deckId, data.statement_text || '', data.statement_image_url || null,
+    id, deckId, data.statement_text || '', data.statement_image_url || null, data.statement_video_url || null,
     data.correct_category_id, data.friction_explanation || null, clue_variant,
     clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
   ).run()
+
+  await linkAnswerToDeck(c.env, deckId, data.correct_category_id)
 
   const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(id).first()
   return c.json(card, 201)
@@ -80,7 +93,7 @@ cardsRoutes.post('/:id/cards/bulk-create', AuthMiddleware, AdminOnly, zValidator
 
   const created: any[] = []
   for (const data of cards) {
-    if (!(data.statement_text || '').trim() && !data.statement_image_url) continue
+    if (!(data.statement_text || '').trim() && !data.statement_image_url && !data.statement_video_url) continue
 
     const { clue_variant, clue_payload, clue_type, clue_content } = computeClueFields({
       ...data,
@@ -89,18 +102,15 @@ cardsRoutes.post('/:id/cards/bulk-create', AuthMiddleware, AdminOnly, zValidator
     const id = generateId()
 
     await c.env.DB.prepare(
-      `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, statement_video_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
     ).bind(
-      id, deckId, data.statement_text || '', data.statement_image_url || null,
+      id, deckId, data.statement_text || '', data.statement_image_url || null, data.statement_video_url || null,
       data.correct_category_id, data.friction_explanation || null, clue_variant,
       clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
     ).run()
 
-    // A deck with no linked patterns cannot run a round. Link the answers used.
-    await c.env.DB.prepare(
-      'INSERT OR IGNORE INTO deck_categories (deck_id, category_id) VALUES (?, ?)'
-    ).bind(deckId, data.correct_category_id).run()
+    await linkAnswerToDeck(c.env, deckId, data.correct_category_id)
 
     const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(id).first()
     if (card) created.push(card)
@@ -112,31 +122,57 @@ cardsRoutes.post('/:id/cards/bulk-create', AuthMiddleware, AdminOnly, zValidator
 
 cardsRoutes.patch('/:id/cards/:cardId', AuthMiddleware, AdminOnly, zValidator('json', cardSchema.partial()), async (c) => {
   const { id: deckId, cardId } = c.req.param()
-  const data = c.req.valid('json')
+  const data = c.req.valid('json') as Record<string, any>
 
   const existing = await c.env.DB.prepare(
     'SELECT * FROM statement_cards WHERE id = ? AND deck_id = ?'
-  ).bind(cardId, deckId).first()
+  ).bind(cardId, deckId).first() as Record<string, any> | null
   if (!existing) return c.json({ error: 'Card not found', code: 'NOT_FOUND' }, 404)
 
-  const { clue_variant, clue_payload, clue_type, clue_content } = computeClueFields(data)
-  const merged = {
-    ...data,
-    statement_image_url: data.statement_image_url === '' ? null : data.statement_image_url,
-    clue_variant,
-    clue_payload,
-    clue_type,
-    clue_content,
-  }
+  // Only these columns belong to the editor. Unknown or read-only keys from a
+  // full card object must never reach the UPDATE statement.
+  const editable = [
+    'statement_text',
+    'statement_image_url',
+    'statement_video_url',
+    'correct_category_id',
+    'friction_explanation',
+    'difficulty',
+  ]
 
   const updates: string[] = []
   const values: unknown[] = []
 
-  for (const [key, value] of Object.entries(merged)) {
-    if (value !== undefined) {
+  for (const key of editable) {
+    if (key in data && data[key] !== undefined) {
+      let value = data[key]
+      if ((key === 'statement_image_url' || key === 'statement_video_url') && value === '') value = null
       updates.push(`${key} = ?`)
       values.push(value)
     }
+  }
+
+  // Clues are only touched when the editor sends a clue field. A plain text
+  // edit keeps the existing clue intact.
+  const clueTouched = ['clue_type', 'clue_content', 'clue_variant', 'clue_payload'].some((k) => k in data && data[k] !== undefined)
+  if (clueTouched) {
+    const clueType = data.clue_type !== undefined ? data.clue_type : existing.clue_type
+    const clueContent = data.clue_content !== undefined ? data.clue_content : existing.clue_content
+    const computed = computeClueFields({
+      clue_type: clueType,
+      clue_content: clueContent,
+      clue_variant: data.clue_variant !== undefined ? data.clue_variant : existing.clue_variant,
+      clue_payload: data.clue_payload !== undefined ? data.clue_payload : existing.clue_payload,
+    })
+    updates.push('clue_variant = ?', 'clue_payload = ?', 'clue_type = ?', 'clue_content = ?')
+    values.push(computed.clue_variant, computed.clue_payload, computed.clue_type, computed.clue_content)
+  }
+
+  const nextText = 'statement_text' in data && data.statement_text !== undefined ? (data.statement_text || '') : (existing.statement_text || '')
+  const nextImage = 'statement_image_url' in data && data.statement_image_url !== undefined ? data.statement_image_url : existing.statement_image_url
+  const nextVideo = 'statement_video_url' in data && data.statement_video_url !== undefined ? data.statement_video_url : existing.statement_video_url
+  if (!String(nextText).trim() && !nextImage && !nextVideo) {
+    return c.json({ error: 'A card needs statement text, an image or a video.', code: 'INVALID_REQUEST' }, 400)
   }
 
   if (updates.length > 0) {
@@ -145,6 +181,9 @@ cardsRoutes.patch('/:id/cards/:cardId', AuthMiddleware, AdminOnly, zValidator('j
       `UPDATE statement_cards SET ${updates.join(', ')} WHERE id = ?`
     ).bind(...values).run()
   }
+
+  const categoryId = data.correct_category_id ?? existing.correct_category_id
+  if (categoryId) await linkAnswerToDeck(c.env, deckId, categoryId)
 
   const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(cardId).first()
   return c.json(card)
@@ -238,6 +277,7 @@ cardsRoutes.post('/:id/cards/pending/:pendingId/convert', AuthMiddleware, AdminO
     clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
   ).run()
 
+  await linkAnswerToDeck(c.env, deckId, data.correct_category_id)
   await c.env.DB.prepare('DELETE FROM pending_cards WHERE id = ?').bind(pendingId).run()
 
   const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(id).first()
@@ -302,6 +342,7 @@ cardsRoutes.post('/:id/cards/bulk-import', AuthMiddleware, AdminOnly, async (c) 
       row.difficulty || 'medium',
       i, now()
     ).run()
+    if (row.correct_category_id) await linkAnswerToDeck(c.env, deckId, row.correct_category_id)
     imported++
   }
 

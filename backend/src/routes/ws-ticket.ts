@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
+import { storeGet } from '../lib/store'
 
 export const wsTicketRoute = new Hono<{ Bindings: Env }>()
 
@@ -9,7 +10,7 @@ wsTicketRoute.get('/:id/ws', async (c) => {
     return c.json({ error: 'Missing ticket', code: 'INVALID_REQUEST' }, 400)
   }
 
-  const data = await c.env.RELFI_WS_TICKETS.get(`ticket:${ticket}`)
+  const data = await storeGet(c.env.DB, `ticket:${ticket}`)
   if (!data) {
     return c.json({ error: 'Invalid or expired ticket', code: 'INVALID_TICKET' }, 401)
   }
@@ -24,7 +25,7 @@ wsTicketRoute.get('/:id/ws', async (c) => {
 
 wsTicketRoute.get('/:code/spectate', async (c) => {
   const code = c.req.query('code') || c.req.param('code') || ''
-  const roomId = await c.env.RELFI_ROOM_CODES.get(`code:${code.toUpperCase()}`)
+  const roomId = await storeGet(c.env.DB, `code:${code.toUpperCase()}`)
   if (!roomId) {
     return c.json({ error: 'Room not found', code: 'NOT_FOUND' }, 404)
   }

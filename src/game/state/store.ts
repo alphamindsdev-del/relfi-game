@@ -15,6 +15,7 @@ type Store = {
   deckId: string
   statementText: string
   statementImageUrl: string
+  statementVideoUrl: string
   categories: Category[]
   players: Player[]
   youId: string
@@ -82,6 +83,7 @@ export const useGame = create<Store>((set, get) => ({
   deckId: '',
   statementText: '',
   statementImageUrl: '',
+  statementVideoUrl: '',
   categories: [],
   players: [],
   youId: '',
@@ -258,7 +260,7 @@ export const useGame = create<Store>((set, get) => ({
       phase: 'landing', roomCode: '', roomId: '', hostUserId: '', connected: false,
       players: [], round: {}, categories: [], youRole: null, clue: null,
       roundIndex: 0, standings: [], finalStandings: [], seerPicks: {}, error: null,
-      statementText: '', statementImageUrl: '', maxRounds: 5, botFill: 0, botCount: 0,
+      statementText: '', statementImageUrl: '', statementVideoUrl: '', maxRounds: 5, botFill: 0, botCount: 0,
     })
   },
 
@@ -274,7 +276,7 @@ export const useGame = create<Store>((set, get) => ({
         const me = s.players?.find((p: any) => p.userId === youId)
         const mappedPhase = mapPhase(s.phase)
         const round: Record<string, PlayerRound> = {}
-        if (mappedPhase === 'statement') {
+        if (mappedPhase === 'statement' || mappedPhase === 'reveal' || mappedPhase === 'leaderboard') {
           players.forEach((p) => {
             const serverP = s.players?.find((sp: any) => sp.userId === p.id)
             round[p.id] = {
@@ -297,6 +299,7 @@ export const useGame = create<Store>((set, get) => ({
           youRole: me?.role || null,
           statementText: s.statementText || '',
           statementImageUrl: s.statementImageUrl || '',
+          statementVideoUrl: s.statementVideoUrl || '',
           timerSeconds: s.timerSeconds || 45,
           timerEnd: s.timerEnd || 0,
           maxRounds: s.maxRounds || 0,
@@ -314,7 +317,7 @@ export const useGame = create<Store>((set, get) => ({
       case 'player:joined': {
         const state = get()
         if (!state.players.find((p) => p.id === event.userId)) {
-          set({ players: [...state.players, { id: event.userId, name: event.displayName, avatarHue: (state.players.length * 60) % 360, tokens: 0, connected: true, ready: false }] })
+          set({ players: [...state.players, { id: event.userId, name: event.displayName, avatarHue: (state.players.length * 60) % 360, tokens: 0, connected: true, ready: event.ready ?? true }] })
         }
         break
       }
@@ -346,13 +349,16 @@ export const useGame = create<Store>((set, get) => ({
       case 'round:started': {
         const cats = (event.categoryOptions || []).map(apiCategoryToCategory)
         const roles: Record<string, Role> = (event as any).roles || {}
+        const seerPicks: Record<string, string> = (event as any).seerPicks || {}
+        const lockedInfo: Record<string, { pick?: string }> = (event as any).locked || {}
         const round: Record<string, PlayerRound> = {}
         get().players.forEach((p) => {
           const role = roles[p.id] || 'solo'
-          round[p.id] = { playerId: p.id, role, locked: false, awarded: 0 }
+          const l = lockedInfo[p.id]
+          round[p.id] = { playerId: p.id, role, locked: !!l, pick: l?.pick, awarded: 0 }
         })
         const serverYouRole = roles[get().youId]
-        set({ phase: 'statement', cardId: undefined, statementText: event.statementText, statementImageUrl: event.statementImageUrl || '', roundIndex: event.roundNumber - 1, categories: cats, timerSeconds: event.timerSeconds, timerEnd: event.timerEnd || 0, maxRounds: event.maxRounds || get().maxRounds, round, clue: null, frictionExplanation: '', revealData: null, seerPicks: {}, lobbyCountdown: 0, youRole: serverYouRole || get().youRole })
+        set({ phase: 'statement', cardId: undefined, statementText: event.statementText, statementImageUrl: event.statementImageUrl || '', statementVideoUrl: event.statementVideoUrl || '', roundIndex: event.roundNumber - 1, categories: cats, timerSeconds: event.timerSeconds, timerEnd: event.timerEnd || 0, maxRounds: event.maxRounds || get().maxRounds, round, clue: null, frictionExplanation: '', revealData: null, seerPicks, lobbyCountdown: 0, youRole: serverYouRole || get().youRole })
         break
       }
 
@@ -371,13 +377,17 @@ export const useGame = create<Store>((set, get) => ({
         // Everyone learns *that* a player locked; only the Seer's pick is public.
         // Keeping other players' picks out of the client is what makes bluffing real.
         const current = get().round[event.userId]
+        const serverRole = get().seerPicks[event.userId] ? 'seer' : current?.role
         const revealPick =
-          event.userId === get().youId || current?.role === 'seer'
+          event.userId === get().youId || serverRole === 'seer' || !!(event as any).pick
         set((s) => ({
           round: {
             ...s.round,
             [event.userId]: {
               ...s.round[event.userId],
+              playerId: event.userId,
+              role: s.round[event.userId]?.role ?? (serverRole === 'seer' ? 'seer' : 'skeptic'),
+              awarded: s.round[event.userId]?.awarded ?? 0,
               locked: true,
               pick: (revealPick ? (event as any).pick : undefined) || s.round[event.userId]?.pick,
             },
@@ -387,7 +397,21 @@ export const useGame = create<Store>((set, get) => ({
       }
 
       case 'seer:pick_revealed':
-        set((s) => ({ seerPicks: { ...s.seerPicks, [event.userId]: event.pick } }))
+        set((s) => ({
+          seerPicks: { ...s.seerPicks, [event.userId]: event.pick },
+          // Mirror the pick on the round record too, so every view that reads
+          // the Seer's mapping sees it even after a reconnect.
+          round: {
+            ...s.round,
+            [event.userId]: {
+              ...s.round[event.userId],
+              playerId: event.userId,
+              role: 'seer',
+              awarded: s.round[event.userId]?.awarded ?? 0,
+              pick: event.pick,
+            },
+          },
+        }))
         break
 
       case 'round:timer_tick':

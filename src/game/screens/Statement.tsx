@@ -41,6 +41,7 @@ export function Statement() {
   const seerPicks = useGame((s) => s.seerPicks);
   const statementText = useGame((s) => s.statementText);
   const statementImageUrl = useGame((s) => s.statementImageUrl);
+  const statementVideoUrl = useGame((s) => s.statementVideoUrl);
   const user = useAuth((s) => s.user);
 
   const setPick = useGame((s) => s.setPick);
@@ -92,8 +93,16 @@ export function Statement() {
   }, [showRole, roundIndex]);
 
   const waitingOn = Object.values(round).filter((r) => !r.locked && r.playerId !== youId);
-  const revealedSeer = players.find((p) => seerPicks[p.id]);
-  const seerPick = revealedSeer ? seerPicks[revealedSeer.id] : undefined;
+  // The Seer's mapping is public the moment they lock in. Read it from the pick
+  // event and from the round record, so a reconnect or a late join still shows it.
+  const revealedSeer = players.find((p) => {
+    const id = p.id;
+    return !!seerPicks[id] || (round[id]?.role === 'seer' && !!round[id]?.pick);
+  });
+  const seerPick = revealedSeer
+    ? seerPicks[revealedSeer.id] || round[revealedSeer.id]?.pick
+    : undefined;
+  const hasClue = clueVariant.kind !== "none";
   const currentCategory = (id?: string) => categories.find((c) => c.id === id);
   const pct = timerSeconds > 0 && timerEnd ? Math.max(0, Math.min(1, (timerEnd - Date.now()) / (timerSeconds * 1000))) : 1;
 
@@ -185,7 +194,20 @@ export function Statement() {
             </div>
           </div>
 
-          {statementImageUrl ? (
+          {statementVideoUrl ? (
+            <div className="mt-3 flex min-h-0 flex-1 justify-center">
+              <video
+                key={statementVideoUrl}
+                src={statementVideoUrl}
+                className="max-h-[42vh] w-auto max-w-full rounded-2xl object-contain shadow-elevated"
+                controls
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+            </div>
+          ) : statementImageUrl ? (
             <div className="mt-3 flex min-h-0 flex-1 justify-center">
               <img
                 src={statementImageUrl}
@@ -235,7 +257,7 @@ export function Statement() {
           transition={{ duration: 0.5, delay: 0.08 }}
           className="panel flex min-h-0 flex-col gap-2 overflow-y-auto overflow-x-hidden p-3 sm:gap-3 sm:p-5"
         >
-          {!isSolo && isSeer && (
+          {(isSeer || (isSolo && hasClue)) && (
           <button
             onClick={() => {
               if (soundOn) sfx.secret();
@@ -248,7 +270,7 @@ export function Statement() {
               <Eye className="h-4 w-4" />
               Review now
             </span>
-            <span className="font-label text-[9px] uppercase tracking-[0.1em] text-[#b3141d]">Your clue</span>
+            <span className="font-label text-[9px] uppercase tracking-[0.1em] text-[#b3141d]">{isSolo ? "Clue" : "Your clue"}</span>
           </button>
           )}
 
@@ -414,6 +436,7 @@ export function Statement() {
         onClose={() => setSecretOpen(false)}
         clue={clueVariant}
         categories={categories}
+        audienceLabel={isSolo ? "Private clue" : "Seer only"}
       />
 
       <ConfirmModal

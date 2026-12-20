@@ -71,11 +71,19 @@ export class RelFiSocket {
       }
     }
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (ev) => {
       this.stopHeartbeat()
       if (!this.intentionalClose && this.reconnectAttempts < this.maxReconnectAttempts) {
         const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000)
         this.reconnectTimeout = setTimeout(() => this.attemptReconnect(), delay)
+      } else if (!this.intentionalClose && this.reconnectAttempts >= this.maxReconnectAttempts) {
+        this.handlers.forEach((handler) =>
+          handler({
+            type: 'error',
+            code: 'CONNECTION_LOST',
+            message: `Connection to the room was lost (code ${ev.code || 'unknown'}). Reload the page to rejoin.`,
+          } as WsServerEvent)
+        )
       }
     }
 

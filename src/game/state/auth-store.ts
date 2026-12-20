@@ -9,6 +9,7 @@ type AuthState = {
 
   signup: (email: string, password: string, displayName: string) => Promise<void>
   login: (email: string, password: string) => Promise<void>
+  guest: (displayName: string) => Promise<void>
   logout: () => void
   loadSession: () => Promise<void>
   isAdmin: () => boolean
@@ -24,6 +25,17 @@ export const useAuth = create<AuthState>((set, get) => ({
     try {
       const { user } = await api.signup(email, password, displayName)
       set({ user, loading: false })
+    } catch (e) {
+      set({ loading: false })
+      throw e
+    }
+  },
+
+  guest: async (displayName) => {
+    set({ loading: true })
+    try {
+      const { user } = await api.guestSignIn(displayName)
+      set({ user, loading: false, initialized: true })
     } catch (e) {
       set({ loading: false })
       throw e

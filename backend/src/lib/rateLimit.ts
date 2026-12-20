@@ -14,8 +14,6 @@ export type RateLimitResult = {
   retryAfter: number
 }
 
-type Counter = { count: number; resetAt: number }
-
 /** Shared limits for the email endpoints (forgot password + magic link). */
 export const EMAIL_RATE_LIMITS = {
   perEmail: { limit: 5, windowSeconds: 900 } satisfies RateLimitRule,
@@ -37,34 +35,48 @@ async function hashEmail(email: string): Promise<string> {
     .join('')
 }
 
-async function bump(kv: KVNamespace, key: string, rule: RateLimitRule): Promise<RateLimitResult> {
+/**
+ * Counters live in D1 (`rate_limits`), not in KV. KV allows only 1,000 writes
+ * per day on the free plan, and the counters alone could use that up.
+ */
+async function bump(db: D1Database, key: string, rule: RateLimitRule): Promise<RateLimitResult> {
   const nowMs = Date.now()
   const windowMs = rule.windowSeconds * 1000
-  let counter: Counter | null = null
 
   try {
-    const raw = await kv.get(key)
-    if (raw) counter = JSON.parse(raw) as Counter
-  } catch {
-    counter = null
-  }
+    const existing = await db
+      .prepare('SELECT count, reset_at FROM rate_limits WHERE key = ?')
+      .bind(key)
+      .first<{ count: number; reset_at: number }>()
 
-  if (!counter || typeof counter.resetAt !== 'number' || typeof counter.count !== 'number' || nowMs >= counter.resetAt) {
-    counter = { count: 0, resetAt: nowMs + windowMs }
-  }
+    let count = 1
+    let resetAt = nowMs + windowMs
+    if (existing && typeof existing.reset_at === 'number' && typeof existing.count === 'number' && nowMs < existing.reset_at) {
+      count = existing.count + 1
+      resetAt = existing.reset_at
+    }
 
-  counter.count += 1
-  const retryAfter = Math.max(1, Math.ceil((counter.resetAt - nowMs) / 1000))
+    await db
+      .prepare(
+        `INSERT INTO rate_limits (key, count, reset_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET count = excluded.count, reset_at = excluded.reset_at`
+      )
+      .bind(key, count, resetAt)
+      .run()
 
-  try {
-    await kv.put(key, JSON.stringify(counter), { expirationTtl: retryAfter })
+    const retryAfter = Math.max(1, Math.ceil((resetAt - nowMs) / 1000))
+    return { allowed: count <= rule.limit, retryAfter }
   } catch (e) {
-    // A KV failure must not block sign-in or password reset emails.
+    // A counter failure must not block sign-in or password reset emails.
     console.error('Rate limit store failed:', e)
     return { allowed: true, retryAfter: 0 }
   }
+}
 
-  return { allowed: counter.count <= rule.limit, retryAfter }
+/** Generic fixed-window check for any named key (for example `rl:guest:<ip>`). */
+export async function checkKeyRateLimit(env: Env, key: string, rule: RateLimitRule): Promise<RateLimitResult> {
+  if (!env.DB) return { allowed: true, retryAfter: 0 }
+  return bump(env.DB, key, rule)
 }
 
 /**
@@ -76,15 +88,14 @@ export async function checkEmailRateLimit(
   headers: { get: (name: string) => string | null },
   email: string
 ): Promise<RateLimitResult> {
-  const kv = env.RELFI_RATE_LIMITS
-  if (!kv) return { allowed: true, retryAfter: 0 }
+  if (!env.DB) return { allowed: true, retryAfter: 0 }
 
   const ip = clientIp(headers)
   const emailHash = await hashEmail(email)
 
   const [ipResult, emailResult] = await Promise.all([
-    bump(kv, `rl:ip:${ip}`, EMAIL_RATE_LIMITS.perIp),
-    bump(kv, `rl:email:${emailHash}`, EMAIL_RATE_LIMITS.perEmail),
+    bump(env.DB, `rl:ip:${ip}`, EMAIL_RATE_LIMITS.perIp),
+    bump(env.DB, `rl:email:${emailHash}`, EMAIL_RATE_LIMITS.perEmail),
   ])
 
   if (!ipResult.allowed) return ipResult

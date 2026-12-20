@@ -2,13 +2,26 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { checkEmailRateLimit, EMAIL_RATE_LIMITS } from './rateLimit'
 import type { Env } from '../index'
 
-class FakeKV {
-  store = new Map<string, string>()
-  async get(key: string) {
-    return this.store.get(key) ?? null
-  }
-  async put(key: string, value: string) {
-    this.store.set(key, value)
+class FakeDB {
+  rows = new Map<string, { count: number; reset_at: number }>()
+  prepare(_sql: string) {
+    let args: unknown[] = []
+    const stmt = {
+      bind: (...next: unknown[]) => {
+        args = next
+        return stmt
+      },
+      first: async () => {
+        const row = this.rows.get(args[0] as string)
+        return row ? { ...row } : null
+      },
+      run: async () => {
+        const [key, count, resetAt] = args as [string, number, number]
+        this.rows.set(key, { count, reset_at: resetAt })
+        return { success: true }
+      },
+    }
+    return stmt
   }
 }
 
@@ -17,7 +30,7 @@ function headers(ip: string) {
 }
 
 function makeEnv() {
-  return { RELFI_RATE_LIMITS: new FakeKV() } as unknown as Env
+  return { DB: new FakeDB() } as unknown as Env
 }
 
 describe('checkEmailRateLimit', () => {

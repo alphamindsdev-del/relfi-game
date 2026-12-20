@@ -33,11 +33,12 @@ export type ApiStatementCard = {
   deck_id: string
   statement_text: string
   statement_image_url?: string
+  statement_video_url?: string | null
   correct_category_id: string
   friction_explanation?: string
   clue_variant: 'none' | 'narrowed_list' | 'partial_text' | 'exact_answer' | 'image_clue'
   clue_payload?: string
-  clue_type: 'none' | 'text' | 'image'
+  clue_type: 'none' | 'text' | 'image' | 'video'
   clue_content?: string
   difficulty: 'easy' | 'medium' | 'hard'
   sort_order: number
@@ -83,10 +84,11 @@ export type ApiPendingCard = {
 export type ApiUser = {
   id: string
   display_name: string
-  email?: string
+  email?: string | null
   avatar_url?: string
   role: 'player' | 'admin'
   created_at?: number
+  is_guest?: number
 }
 
 export type ApiRoom = {
@@ -169,13 +171,13 @@ export type Role = 'seer' | 'skeptic' | 'solo'
 
 export type WsServerEvent =
   | { type: 'room:state'; state: any }
-  | { type: 'player:joined'; userId: string; displayName: string; avatarUrl?: string }
+  | { type: 'player:joined'; userId: string; displayName: string; avatarUrl?: string; ready?: boolean }
   | { type: 'player:profile'; userId: string; displayName: string; avatarUrl?: string }
   | { type: 'player:left'; userId: string }
   | { type: 'player:connection'; userId: string; status: 'connected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
   | { type: 'round:role_assigned'; role: Role }
-  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; categoryOptions: ApiCategory[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, Role> }
+  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; statementVideoUrl?: string; categoryOptions: ApiCategory[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, Role> }
   | { type: 'seer:clue'; clueVariant: string; cluePayload?: string; clueType?: string; clueContent?: string }
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string }
@@ -258,6 +260,7 @@ export type ClueVariant =
   | { kind: 'partial'; text: string }
   | { kind: 'exact'; categoryId: string }
   | { kind: 'image'; url: string }
+  | { kind: 'video'; url: string }
 
 export type Player = {
   id: string
@@ -314,6 +317,9 @@ function safeJson<T>(value: string | undefined, fallback: T): T {
 export function parseClueVariant(variant: string, payload?: string, clueType?: string, clueContent?: string): ClueVariant {
   if (clueType === 'image' || variant === 'image_clue') {
     return { kind: 'image', url: clueContent || payload || '' }
+  }
+  if (clueType === 'video' || variant === 'video_clue') {
+    return { kind: 'video', url: clueContent || payload || '' }
   }
   if (clueType === 'text') {
     return { kind: 'partial', text: clueContent || safeJson<{ text?: string }>(payload, {}).text || '' }

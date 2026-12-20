@@ -92,6 +92,20 @@ app.use('*', cors({
 }))
 // app.use('*', csrf({ origin: (o) => true }))  // enable for production
 
+app.onError((err, c) => {
+  console.error('Unhandled API error:', err)
+  return c.json(
+    {
+      error: 'The server hit an unexpected problem. Please try again.',
+      code: 'SERVER_ERROR',
+      detail: err instanceof Error ? err.message : String(err),
+    },
+    500
+  )
+})
+
+app.notFound((c) => c.json({ error: 'API route not found', code: 'NOT_FOUND' }, 404))
+
 app.get('/api/health', (c) => c.json({ status: 'ok', timestamp: Date.now() }))
 
 app.route('/api/auth', authRoutes)

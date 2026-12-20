@@ -116,6 +116,7 @@ function AdminPanel({
       clue_content: card.clue_content ?? "",
       difficulty: (card.difficulty || "medium") as ApiStatementCard["difficulty"],
       ...(card.statement_image_url ? { statement_image_url: card.statement_image_url } : {}),
+      ...(card.statement_video_url ? { statement_video_url: card.statement_video_url } : {}),
     };
 
     try {

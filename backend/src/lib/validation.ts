@@ -24,6 +24,10 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(8).max(128),
 })
 
+export const guestSchema = z.object({
+  display_name: z.string().trim().min(2, 'Enter a name with at least 2 characters').max(30),
+})
+
 export const categorySchema = z.object({
   name: z.string().min(1).max(100),
   short_code: z.string().max(10).optional(),
@@ -41,11 +45,12 @@ export const deckSchema = z.object({
 export const cardSchema = z.object({
   statement_text: z.string().max(2000).nullish(),
   statement_image_url: z.string().max(500).nullish(),
+  statement_video_url: z.string().max(500).nullish(),
   correct_category_id: z.string().min(1),
   friction_explanation: z.string().max(2000).nullish(),
-  clue_variant: z.enum(['none', 'narrowed_list', 'partial_text', 'exact_answer']).default('none'),
+  clue_variant: z.enum(['none', 'narrowed_list', 'partial_text', 'exact_answer', 'image_clue', 'video_clue']).default('none'),
   clue_payload: z.string().nullish(),
-  clue_type: z.enum(['none', 'text', 'image']).default('none'),
+  clue_type: z.enum(['none', 'text', 'image', 'video']).default('none'),
   clue_content: z.string().nullish(),
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
 })

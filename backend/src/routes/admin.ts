@@ -22,11 +22,12 @@ adminRoutes.get('/users', async (c) => {
   const statement = search
     ? c.env.DB.prepare(
         `SELECT id, display_name, email, role, created_at FROM users
-         WHERE lower(display_name) LIKE ? OR lower(coalesce(email, '')) LIKE ?
+         WHERE is_guest = 0 AND (lower(display_name) LIKE ? OR lower(coalesce(email, '')) LIKE ?)
          ORDER BY role DESC, created_at ASC LIMIT 200`
       ).bind(`%${search}%`, `%${search}%`)
     : c.env.DB.prepare(
         `SELECT id, display_name, email, role, created_at FROM users
+         WHERE is_guest = 0
          ORDER BY role DESC, created_at ASC LIMIT 200`
       )
 

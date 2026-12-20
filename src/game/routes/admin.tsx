@@ -30,7 +30,7 @@ function Admin() {
   const [loading, setLoading] = useState(true);
   const [editingCard, setEditingCard] = useState<Partial<ApiStatementCard> | null>(null);
   const [editingCategory, setEditingCategory] = useState<Partial<ApiCategory> | null>(null);
-  const [editingDeck, setEditingDeck] = useState<Partial<ApiDeck> | null>(null);
+  const [editingDeck, setEditingDeck] = useState<(Partial<ApiDeck> & { category_ids?: string[] }) | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const bulkFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,28 +105,28 @@ function Admin() {
     )
   }
 
-  async function saveCard() {
-    if (!editingCard || !selectedDeckId) return
-    try {
-      if (convertingPendingId) {
-        const created = await api.convertPendingCard(selectedDeckId, convertingPendingId, editingCard as any)
-        setCards((cs) => [...cs, created])
-        setPendingCards((ps) => ps.filter((p) => p.id !== convertingPendingId))
-        setConvertingPendingId(null)
-        setEditingCard(null)
-        return
-      }
-      if (editingCard.id) {
-        const updated = await api.updateCard(selectedDeckId, editingCard.id, editingCard)
-        setCards((cs) => cs.map((c) => c.id === updated.id ? updated : c))
-      } else {
-        const created = await api.createCard(selectedDeckId, editingCard as any)
-        setCards((cs) => [...cs, created])
-      }
+  async function saveCard(payload: Partial<ApiStatementCard>) {
+    if (!selectedDeckId) throw new Error("Choose a deck first.")
+    if (convertingPendingId) {
+      const created = await api.convertPendingCard(selectedDeckId, convertingPendingId, payload as any)
+      setCards((cs) => [...cs, created])
+      setPendingCards((ps) => ps.filter((p) => p.id !== convertingPendingId))
+      setConvertingPendingId(null)
       setEditingCard(null)
-    } catch (e: any) {
-      alert(e.message)
+      return
     }
+    if (editingCard?.id) {
+      const updated = await api.updateCard(selectedDeckId, editingCard.id, {
+        ...payload,
+        statement_image_url: payload.statement_image_url || null,
+        statement_video_url: payload.statement_video_url || null,
+      } as any)
+      setCards((cs) => cs.map((c) => c.id === updated.id ? updated : c))
+    } else {
+      const created = await api.createCard(selectedDeckId, payload as any)
+      setCards((cs) => [...cs, created])
+    }
+    setEditingCard(null)
   }
 
   async function deleteCard(cardId: string) {
@@ -203,14 +203,32 @@ function Admin() {
     }
   }
 
+  async function openDeckEditor(d: Partial<ApiDeck>) {
+    let ids: string[] = []
+    if (d.id) {
+      try {
+        const detail = await api.getDeck(d.id)
+        ids = (detail.categories || []).map((c) => c.id)
+      } catch {
+        ids = []
+      }
+    }
+    setEditingDeck({ ...d, category_ids: ids })
+  }
+
   async function saveDeck() {
     if (!editingDeck) return
     try {
+      const payload = {
+        title: editingDeck.title || "",
+        description: editingDeck.description || "",
+        category_ids: editingDeck.category_ids || [],
+      }
       if (editingDeck.id) {
-        const updated = await api.updateDeck(editingDeck.id, editingDeck)
+        const updated = await api.updateDeck(editingDeck.id, payload)
         setDecks((ds) => ds.map((d) => d.id === updated.id ? updated : d))
       } else {
-        const created = await api.createDeck(editingDeck as any)
+        const created = await api.createDeck(payload)
         setDecks((ds) => [...ds, created])
       }
       setEditingDeck(null)
@@ -307,7 +325,7 @@ function Admin() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="font-display text-[1.5rem] font-bold">Decks ({decks.length})</div>
               <button
-                onClick={() => setEditingDeck({ title: '', description: '' })}
+                onClick={() => setEditingDeck({ title: '', description: '', category_ids: [] })}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-gradient px-4 py-2 text-xs font-bold text-primary-foreground sm:text-sm"
               >
                 <Plus className="h-4 w-4" /> New deck
@@ -337,7 +355,7 @@ function Admin() {
                       ) : (
                         <span className="rounded-full bg-primary/20 px-3 py-1 text-xs font-semibold text-primary">Published</span>
                       )}
-                      <button onClick={(e) => { e.stopPropagation(); setEditingDeck(d) }} className="p-1 text-muted-foreground hover:text-foreground">
+                      <button onClick={(e) => { e.stopPropagation(); void openDeckEditor(d) }} aria-label="Edit deck" className="p-1 text-muted-foreground hover:text-foreground">
                         <Pencil className="h-4 w-4" />
                       </button>
                     </div>
@@ -652,6 +670,37 @@ function Admin() {
               rows={2}
               className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
             />
+            <div className="mt-4">
+              <div className="text-xs uppercase tracking-widest text-muted-foreground">Game mode categories (pick the answers players choose from)</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {categories.map((c) => {
+                  const selected = (editingDeck.category_ids || []).includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        const ids = editingDeck.category_ids || [];
+                        setEditingDeck({
+                          ...editingDeck,
+                          category_ids: selected ? ids.filter((id) => id !== c.id) : [...ids, c.id],
+                        });
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-semibold transition ${
+                        selected ? "border-primary bg-[#fff1a8] text-ink" : "border-ink/20 bg-white text-ink/70 hover:bg-[#fff6d6]"
+                      }`}
+                    >
+                      <span className="h-3 w-3 rounded-full border border-ink/40" style={{ background: c.color_hex }} />
+                      {c.short_code ? `${c.short_code} · ` : ""}{c.name}
+                      {selected && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                For a new deck (for example Flip to Fact), create any new categories first on the Categories tab, then pick them here.
+              </p>
+            </div>
             <div className="mt-6 flex justify-end gap-2">
               <button onClick={() => setEditingDeck(null)} className="rounded-full border px-4 py-2 text-sm">Cancel</button>
               <button onClick={saveDeck} className="rounded-full bg-primary-gradient px-4 py-2 text-sm font-bold text-primary-foreground">Save</button>
@@ -672,120 +721,185 @@ function CardEditorModal({
   card: Partial<ApiStatementCard>;
   categories: ApiCategory[];
   onClose: () => void;
-  onSave: () => void;
+  onSave: (payload: Partial<ApiStatementCard>) => Promise<void>;
 }) {
-  const [clueType, setClueType] = useState(card.clue_type || 'none');
-  const [clueContent, setClueContent] = useState(card.clue_content || '');
-  const [imagePreview, setImagePreview] = useState<string | null>(
-    card.clue_type === 'image' ? card.clue_content || null : null
-  );
-  const [statementImageUrl, setStatementImageUrl] = useState<string | null>(
-    card.statement_image_url || null
-  );
-  const [statementUploading, setStatementUploading] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [statementText, setStatementText] = useState(card.statement_text || "");
+  const [statementImageUrl, setStatementImageUrl] = useState(card.statement_image_url || "");
+  const [statementVideoUrl, setStatementVideoUrl] = useState(card.statement_video_url || "");
+  const [correctCategoryId, setCorrectCategoryId] = useState(card.correct_category_id || categories[0]?.id || "");
+  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">(card.difficulty || "medium");
+  const [friction, setFriction] = useState(card.friction_explanation || "");
+  const [clueType, setClueType] = useState<"none" | "text" | "image" | "video">(card.clue_type || "none");
+  const [clueContent, setClueContent] = useState(card.clue_content || "");
+  const [clueUploading, setClueUploading] = useState(false);
+  const [statementUploading, setStatementUploading] = useState<"" | "image" | "video">("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statementFileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadNote, setUploadNote] = useState("");
 
-  const currentCard = {
-    ...card,
-    clue_type: clueType,
-    clue_content: clueContent,
-  };
-
-  function handleClueTypeChange(type: 'none' | 'text' | 'image') {
+  function handleClueTypeChange(type: "none" | "text" | "image" | "video") {
     setClueType(type);
-    if (type === 'none') {
-      setClueContent('');
-      setImagePreview(null);
-    } else if (type === 'image') {
-      setClueContent('');
-    }
+    if (type === "none") setClueContent("");
+    else if (type !== "text") setClueContent("");
   }
 
   async function handleStatementImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.');
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Please choose an image file.");
       return;
     }
-
     if (file.size > 5 * 1024 * 1024) {
-      alert('Image must be under 5MB.');
+      setError("Image must be under 5MB.");
       return;
     }
-
-    setStatementUploading(true);
+    setStatementUploading("image");
+    setUploadNote("Uploading image...");
     try {
       const result = await api.uploadStatementImage(file);
       setStatementImageUrl(result.url);
-    } catch (e: any) {
-      alert(e.message || 'Upload failed');
+      setStatementVideoUrl("");
+      setUploadNote("");
+    } catch (err: any) {
+      setError(err?.message || "Image upload failed.");
+      setUploadNote("");
     } finally {
-      setStatementUploading(false);
-      e.target.value = '';
+      setStatementUploading("");
+      e.target.value = "";
     }
   }
 
-  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleStatementVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.');
+    setError("");
+    if (!file.type.startsWith("video/")) {
+      setError("Please choose a video file (MP4, WebM or MOV).");
       return;
     }
+    if (file.size > 95 * 1024 * 1024) {
+      setError("Video is larger than 95MB. Compress it and try again. There is no time limit.");
+      return;
+    }
+    setStatementUploading("video");
+    setUploadNote(`Uploading video (${(file.size / (1024 * 1024)).toFixed(1)} MB)...`);
+    try {
+      const result = await api.uploadStatementVideo(file);
+      setStatementVideoUrl(result.url);
+      setStatementImageUrl("");
+      setUploadNote("Video uploaded.");
+    } catch (err: any) {
+      setError(err?.message || "Video upload failed.");
+      setUploadNote("");
+    } finally {
+      setStatementUploading("");
+      e.target.value = "";
+    }
+  }
 
+  async function handleClueImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Please choose an image file.");
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
-      alert('Image must be under 5MB.');
+      setError("Image must be under 5MB.");
       return;
     }
-
-    setUploading(true);
+    setClueUploading(true);
     try {
       const result = await api.uploadClueImage(file);
       setClueContent(result.url);
-      setImagePreview(result.url);
-    } catch (e: any) {
-      alert(e.message || 'Upload failed');
+    } catch (err: any) {
+      setError(err?.message || "Clue image upload failed.");
     } finally {
-      setUploading(false);
+      setClueUploading(false);
+      e.target.value = "";
     }
   }
 
-  function handleSave() {
-    card.clue_type = clueType;
-    card.clue_content = clueContent;
-    card.statement_image_url = statementImageUrl || undefined;
-    onSave();
+  async function handleClueVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    if (!file.type.startsWith("video/")) {
+      setError("Please choose a video file.");
+      return;
+    }
+    if (file.size > 95 * 1024 * 1024) {
+      setError("Video is larger than 95MB. Compress it and try again.");
+      return;
+    }
+    setClueUploading(true);
+    try {
+      const result = await api.uploadClueVideo(file);
+      setClueContent(result.url);
+    } catch (err: any) {
+      setError(err?.message || "Clue video upload failed.");
+    } finally {
+      setClueUploading(false);
+      e.target.value = "";
+    }
   }
+
+  async function handleSave() {
+    setError("");
+    if (!statementText.trim() && !statementImageUrl && !statementVideoUrl) {
+      setError("Add statement text, an image or a video before saving.");
+      return;
+    }
+    if (!correctCategoryId) {
+      setError("Choose the correct category for this card.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave({
+        statement_text: statementText,
+        statement_image_url: statementImageUrl || "",
+        statement_video_url: statementVideoUrl || "",
+        correct_category_id: correctCategoryId,
+        friction_explanation: friction,
+        difficulty,
+        clue_type: clueType,
+        clue_content: clueContent,
+      });
+    } catch (err: any) {
+      setError(err?.message || "Could not save the card. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const busy = saving || statementUploading !== "" || clueUploading;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur md:items-center">
-      <div className="w-full max-w-lg rounded-t-3xl border bg-card p-6 md:rounded-3xl max-h-[90vh] overflow-y-auto">
-        <div className="mb-6 font-display text-xl font-bold">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border bg-card p-6 md:rounded-3xl">
+        <div className="mb-5 font-display text-xl font-bold">
           {card.id ? "Edit card" : "New card"}
         </div>
 
-        {/* Statement image (optional) */}
         <label className="text-xs uppercase tracking-widest text-muted-foreground">Statement image (optional)</label>
         <div
           onClick={() => statementFileInputRef.current?.click()}
           className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-4 transition ${
-            statementImageUrl ? 'border-primary/30 bg-primary/5' : 'border-muted-foreground/30 hover:border-primary/50 hover:bg-muted/30'
+            statementImageUrl ? "border-primary/30 bg-primary/5" : "border-muted-foreground/30 hover:border-primary/50 hover:bg-muted/30"
           }`}
         >
           {statementImageUrl ? (
             <div className="relative w-full">
-              <img
-                src={statementImageUrl}
-                alt="Statement preview"
-                className="h-auto max-h-48 w-full rounded-xl object-contain"
-              />
+              <img src={statementImageUrl} alt="Statement preview" className="h-auto max-h-48 w-full rounded-xl object-contain" />
               <button
-                onClick={(e) => { e.stopPropagation(); setStatementImageUrl(null); }}
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setStatementImageUrl(""); }}
                 className="absolute -right-2 -top-2 rounded-full border bg-card p-1 text-muted-foreground hover:text-destructive"
               >
                 <X className="h-3.5 w-3.5" />
@@ -793,61 +907,107 @@ function CardEditorModal({
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 text-muted-foreground">
-              {statementUploading ? (
+              {statementUploading === "image" ? (
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               ) : (
                 <>
                   <Image className="h-8 w-8" />
-                  <span className="text-sm font-medium">Click to upload the statement as an image</span>
-                  <span className="text-xs">PNG, JPG, GIF, WebP (max 5MB). Keeps the image's aspect ratio</span>
+                  <span className="text-sm font-medium">Click to upload a statement image</span>
+                  <span className="text-xs">PNG, JPG, GIF, WebP (max 5MB)</span>
                 </>
               )}
             </div>
           )}
         </div>
-        <input
-          ref={statementFileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleStatementImageUpload}
-        />
+        <input ref={statementFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleStatementImageUpload} />
 
-        {/* Statement text (used when no statement image is set) */}
+        <label className="mt-4 block text-xs uppercase tracking-widest text-muted-foreground">Statement video (optional)</label>
+        <div
+          className={`mt-1 rounded-2xl border-2 border-dashed p-4 transition ${
+            statementVideoUrl ? "border-primary/30 bg-primary/5" : "border-muted-foreground/30"
+          }`}
+        >
+          {statementVideoUrl ? (
+            <div className="relative w-full">
+              <video src={statementVideoUrl} controls playsInline className="max-h-56 w-full rounded-xl bg-black object-contain" />
+              <button
+                type="button"
+                onClick={() => setStatementVideoUrl("")}
+                className="absolute -right-2 -top-2 rounded-full border bg-card p-1 text-muted-foreground hover:text-destructive"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => document.getElementById("card-video-input")?.click()}
+              className="flex w-full flex-col items-center gap-2 text-muted-foreground"
+            >
+              {statementUploading === "video" ? (
+                <>
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <span className="text-sm font-medium">{uploadNote || "Uploading video..."}</span>
+                </>
+              ) : (
+                <>
+                  <Video className="h-8 w-8" />
+                  <span className="text-sm font-medium">Click to upload a statement video</span>
+                  <span className="text-xs">MP4, WebM or MOV. No time limit. Max 95MB per file.</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+        <input
+          id="card-video-input"
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime,video/*"
+          className="hidden"
+          onChange={handleStatementVideoUpload}
+        />
+        {statementVideoUrl && !statementUploading && (
+          <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>{uploadNote || "Video attached. It plays on the statement screen."}</span>
+            <button type="button" onClick={() => document.getElementById("card-video-input")?.click()} className="underline hover:text-foreground">
+              Replace video
+            </button>
+          </div>
+        )}
+
         <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">
-          Statement text {statementImageUrl ? '(optional)' : ''}
+          Statement text {statementImageUrl || statementVideoUrl ? "(optional caption)" : ""}
         </label>
         <textarea
-          value={card.statement_text || ''}
-          onChange={(e) => { card.statement_text = e.target.value }}
+          value={statementText}
+          onChange={(e) => setStatementText(e.target.value)}
           rows={3}
-          placeholder={statementImageUrl ? 'Optional caption for the image...' : 'Enter the statement...'}
-          className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary resize-none"
+          placeholder={statementImageUrl || statementVideoUrl ? "Optional caption..." : "Enter the statement..."}
+          className="mt-1 w-full resize-none rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
         />
 
-        {/* Correct category */}
-        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Correct category</label>
+        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Correct answer (category)</label>
         <select
-          value={card.correct_category_id || ''}
-          onChange={(e) => { card.correct_category_id = e.target.value }}
+          value={correctCategoryId}
+          onChange={(e) => setCorrectCategoryId(e.target.value)}
           className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
         >
           {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+            <option key={c.id} value={c.id}>{c.short_code ? `${c.short_code} · ` : ""}{c.name}</option>
           ))}
         </select>
 
-        {/* Difficulty */}
         <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Difficulty</label>
         <div className="mt-1 flex gap-2">
-          {['easy', 'medium', 'hard'].map((d) => (
+          {(["easy", "medium", "hard"] as const).map((d) => (
             <button
               key={d}
-              onClick={() => { card.difficulty = d as any }}
+              type="button"
+              onClick={() => setDifficulty(d)}
               className={`flex-1 rounded-xl border py-2 text-xs font-semibold uppercase tracking-widest transition ${
-                (card.difficulty || 'medium') === d
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
+                difficulty === d
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {d}
@@ -855,61 +1015,58 @@ function CardEditorModal({
           ))}
         </div>
 
-        {/* Clue type selector */}
         <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Clue</label>
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="mt-2 grid grid-cols-4 gap-2">
           {([
-            { value: 'none', label: 'None', icon: X },
-            { value: 'text', label: 'Text', icon: Type },
-            { value: 'image', label: 'Image', icon: Image },
+            { value: "none", label: "None", icon: X },
+            { value: "text", label: "Text", icon: Type },
+            { value: "image", label: "Image", icon: Image },
+            { value: "video", label: "Video", icon: Video },
           ] as const).map((opt) => (
             <button
               key={opt.value}
+              type="button"
               onClick={() => handleClueTypeChange(opt.value)}
-              className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 p-4 transition ${
+              className={`flex flex-col items-center gap-1 rounded-2xl border-2 p-3 transition ${
                 clueType === opt.value
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-transparent bg-muted/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-transparent bg-muted/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               }`}
             >
-              <opt.icon className="h-5 w-5" />
-              <span className="text-xs font-semibold">{opt.label}</span>
+              <opt.icon className="h-4 w-4" />
+              <span className="text-[11px] font-semibold">{opt.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Clue content */}
-        {clueType === 'text' && (
-          <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-200">
+        {clueType === "text" && (
+          <div className="mt-4">
             <label className="text-xs uppercase tracking-widest text-muted-foreground">Clue text</label>
             <textarea
               value={clueContent}
               onChange={(e) => setClueContent(e.target.value)}
               rows={3}
               placeholder="Enter the clue text the Seer will see..."
-              className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary resize-none"
+              className="mt-1 w-full resize-none rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
             />
           </div>
         )}
 
-        {clueType === 'image' && (
-          <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-200">
+        {clueType === "image" && (
+          <div className="mt-4">
             <label className="text-xs uppercase tracking-widest text-muted-foreground">Clue image</label>
             <div
               onClick={() => fileInputRef.current?.click()}
-              className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 transition ${
-                imagePreview ? 'border-primary/30 bg-primary/5' : 'border-muted-foreground/30 hover:border-primary/50 hover:bg-muted/30'
+              className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 transition ${
+                clueContent ? "border-primary/30 bg-primary/5" : "border-muted-foreground/30 hover:border-primary/50 hover:bg-muted/30"
               }`}
             >
-              {imagePreview ? (
+              {clueContent ? (
                 <div className="relative w-full">
-                  <img
-                    src={imagePreview}
-                    alt="Clue preview"
-                    className="h-auto max-h-48 w-full rounded-xl object-contain"
-                  />
+                  <img src={clueContent} alt="Clue preview" className="h-auto max-h-48 w-full rounded-xl object-contain" />
                   <button
-                    onClick={(e) => { e.stopPropagation(); setImagePreview(null); setClueContent('') }}
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setClueContent(""); }}
                     className="absolute -right-2 -top-2 rounded-full border bg-card p-1 text-muted-foreground hover:text-destructive"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -917,50 +1074,83 @@ function CardEditorModal({
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                  {uploading ? (
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                  ) : (
+                  {clueUploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : (
                     <>
                       <Upload className="h-8 w-8" />
-                      <span className="text-sm font-medium">Click to upload</span>
+                      <span className="text-sm font-medium">Click to upload clue image</span>
                       <span className="text-xs">PNG, JPG, GIF, WebP (max 5MB)</span>
                     </>
                   )}
                 </div>
               )}
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageUpload}
-            />
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleClueImageUpload} />
           </div>
         )}
 
-        {/* Friction explanation */}
-        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Friction explanation</label>
+        {clueType === "video" && (
+          <div className="mt-4">
+            <label className="text-xs uppercase tracking-widest text-muted-foreground">Clue video</label>
+            <div className={`mt-1 rounded-2xl border-2 border-dashed p-5 ${clueContent ? "border-primary/30 bg-primary/5" : "border-muted-foreground/30"}`}>
+              {clueContent ? (
+                <div className="relative w-full">
+                  <video src={clueContent} controls playsInline className="max-h-56 w-full rounded-xl bg-black object-contain" />
+                  <button
+                    type="button"
+                    onClick={() => setClueContent("")}
+                    className="absolute -right-2 -top-2 rounded-full border bg-card p-1 text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => document.getElementById("clue-video-input")?.click()}
+                  className="flex w-full flex-col items-center gap-2 text-muted-foreground"
+                >
+                  {clueUploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : (
+                    <>
+                      <Upload className="h-8 w-8" />
+                      <span className="text-sm font-medium">Click to upload clue video</span>
+                      <span className="text-xs">MP4, WebM or MOV. No time limit. Max 95MB.</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            <input id="clue-video-input" type="file" accept="video/*" className="hidden" onChange={handleClueVideoUpload} />
+          </div>
+        )}
+
+        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Why it fits (friction explanation)</label>
         <textarea
-          value={card.friction_explanation || ''}
-          onChange={(e) => { card.friction_explanation = e.target.value }}
+          value={friction}
+          onChange={(e) => setFriction(e.target.value)}
           rows={2}
-          placeholder="Explained on the reveal screen..."
-          className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary resize-none"
+          placeholder="Shown on the reveal screen..."
+          className="mt-1 w-full resize-none rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
         />
 
-        {/* Actions */}
+        {uploadNote && statementUploading === "" && (
+          <p className="mt-3 text-xs font-semibold text-[#08717d]">{uploadNote}</p>
+        )}
+        {error && (
+          <p className="mt-3 rounded-xl border border-destructive/30 bg-[#fff1f1] px-3 py-2 text-xs font-bold text-destructive">{error}</p>
+        )}
+
         <div className="mt-6 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-full border px-5 py-2.5 text-sm font-medium">
+          <button type="button" onClick={onClose} className="rounded-full border px-5 py-2.5 text-sm font-medium">
             Cancel
           </button>
           <button
-            onClick={handleSave}
-            disabled={clueType === 'image' && uploading}
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={busy}
             className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
           >
-            <Check className="h-4 w-4" />
-            {card.id ? 'Update' : 'Create'}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {card.id ? "Save changes" : "Create card"}
           </button>
         </div>
       </div>

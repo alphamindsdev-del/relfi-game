@@ -54,6 +54,7 @@ export function Landing() {
   const user = useAuth((s) => s.user);
   const login = useAuth((s) => s.login);
   const signup = useAuth((s) => s.signup);
+  const guest = useAuth((s) => s.guest);
   const authLoading = useAuth((s) => s.loading);
   const initialized = useAuth((s) => s.initialized);
 
@@ -218,6 +219,29 @@ export function Landing() {
     }
   }
 
+  async function handleGuest(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    const name = (displayName || "").trim();
+    if (name.length < 2) {
+      setAuthError("Enter a name with at least 2 characters.");
+      return;
+    }
+    try {
+      await guest(name);
+      await afterAuth();
+    } catch (err: any) {
+      setAuthError(err.message || "Could not start guest play.");
+    }
+  }
+
+  function openGuest() {
+    setAuthError("");
+    setAuthNotice("");
+    setPendingStart(true);
+    setPanel("guest");
+  }
+
   async function handleForgot(e: React.FormEvent) {
     e.preventDefault();
     setAuthError("");
@@ -280,6 +304,17 @@ export function Landing() {
                 <LogIn className="h-4 w-4" />
                 Join with a code
               </button>
+              {!user && (
+                <button
+                  type="button"
+                  onClick={openGuest}
+                  data-tour="guest"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/50 bg-transparent px-5 py-3 font-display text-[14px] font-bold uppercase tracking-[0.04em] text-ink/80 transition-colors hover:border-ink hover:bg-[#fff6d6] active:translate-y-[2px]"
+                >
+                  <User className="h-4 w-4" />
+                  Play without an account
+                </button>
+              )}
               <Link
                 to="/leaderboard"
                 data-tour="leaderboard"
@@ -554,7 +589,61 @@ export function Landing() {
                 >
                   <Mail className="mr-1 inline h-3 w-3" /> Send me a magic link
                 </button>
+                <button
+                  type="button"
+                  onClick={openGuest}
+                  className="text-ink underline decoration-primary decoration-2 underline-offset-4 hover:text-primary"
+                >
+                  Skip sign in. Play as a guest
+                </button>
               </div>
+            </form>
+          )}
+
+          {panel === "guest" && (
+            <form onSubmit={handleGuest} className="flex flex-col gap-3">
+              <PanelHeader
+                title="Play as guest"
+                onBack={() => {
+                  setAuthError("");
+                  setPanel("login");
+                }}
+              />
+              <p className="text-sm font-semibold text-muted-foreground">
+                No email needed. Enter a name and play. Guest points and history are not saved and leave the game after 24 hours.
+              </p>
+              <Field label="Display name">
+                <input
+                  type="text"
+                  placeholder="How others see you"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[#e5e5e5] bg-white px-4 py-3 text-sm outline-none focus:border-primary"
+                  required
+                  minLength={2}
+                  maxLength={30}
+                  autoFocus
+                />
+              </Field>
+              {authError && <p className="text-xs font-bold text-destructive">{authError}</p>}
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-gradient px-6 py-3.5 font-display text-[15px] font-bold uppercase tracking-[0.04em] text-primary-foreground disabled:opacity-60"
+              >
+                {authLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                Play now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthError("");
+                  setPanel("login");
+                }}
+                className="text-center text-xs font-bold text-muted-foreground hover:text-foreground"
+              >
+                I have an account. Sign in
+              </button>
             </form>
           )}
 

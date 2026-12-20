@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { AuthMiddleware } from '../middleware/auth'
 import type { Env } from '../index'
+import { storeGet } from '../lib/store'
 import {
   addVoiceParticipant,
   ensureVoicePreset,
@@ -31,7 +32,7 @@ voiceRoutes.post('/:code/voice', AuthMiddleware, async (c) => {
     )
   }
 
-  const roomId = await env.RELFI_ROOM_CODES.get(`code:${code}`)
+  const roomId = await storeGet(env.DB, `code:${code}`)
   if (!roomId) {
     return c.json({ error: 'Room not found', code: 'ROOM_NOT_FOUND' }, 404)
   }

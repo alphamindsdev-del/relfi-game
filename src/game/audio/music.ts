@@ -231,9 +231,39 @@ export function stopMusic() {
   running = false
   const a = audio
   if (!a) return
-  fadeTo(0, 220, () => {
-    if (!running) a.pause()
-  })
+  if (fadeFrame !== null) {
+    cancelAnimationFrame(fadeFrame)
+    fadeFrame = null
+  }
+  if (pauseTimer) {
+    clearTimeout(pauseTimer)
+    pauseTimer = null
+  }
+  try { a.pause() } catch {}
+  try { a.volume = 0 } catch {}
+}
+
+/**
+ * Pause right away when the tab is hidden or the page is closing, so the song
+ * never keeps playing in the background. The player's on/off choice is kept.
+ */
+export function suspendMusic() {
+  const a = audio
+  if (!a) return
+  if (fadeFrame !== null) {
+    cancelAnimationFrame(fadeFrame)
+    fadeFrame = null
+  }
+  try { a.pause() } catch {}
+}
+
+/** Resume after the tab is visible again, only if music is switched on. */
+export function resumeMusic() {
+  if (!running) return
+  const a = ensureAudio()
+  if (!a) return
+  startPlayback(a)
+  fadeTo(targetVolume(), 420)
 }
 
 export function setMood(next: Mood) {

@@ -87,12 +87,12 @@ function refresh(forceStatus = false) {
 
 function micBlockedMessage(reason?: string): string {
   if (reason === "SYSTEM_DENIED") {
-    return "Your device blocks the microphone. Allow it in your system settings, then try again.";
+    return "Your device blocks the microphone. Allow microphone access for your browser in your system settings, then tap Voice again.";
   }
   if (reason === "COULD_NOT_START") {
-    return "Could not start your microphone. Check that no other app is using it, then try again.";
+    return "Could not start your microphone. Check that no other app is using it and that the mic is not muted, then try again.";
   }
-  return "Microphone access is blocked. Allow the microphone in your browser, then try again.";
+  return "Microphone access is blocked. Click the lock or mic icon in the browser address bar, allow the microphone for this site, then tap Voice again.";
 }
 
 function voiceErrorMessage(err: unknown): string {
@@ -109,9 +109,10 @@ function voiceErrorMessage(err: unknown): string {
     return "This browser cannot join voice. Try a current version of Chrome, Edge, Safari, or Firefox.";
   }
   if (["0004", "0011", "0012", "0014"].includes(code) || /network|token|connection|ice/i.test(raw)) {
-    return "Could not connect to voice. Check your connection and try again.";
+    return `Could not connect to voice (${code || e?.name || "network"}). Check your connection and try again.`;
   }
-  return "Could not start the voice table. Please try again.";
+  const detail = raw ? ` (${raw})` : code ? ` (code ${code})` : "";
+  return `Could not start the voice table${detail}. Test your microphone and try again.`;
 }
 
 async function dispose(client: Client | null) {

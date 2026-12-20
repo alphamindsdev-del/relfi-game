@@ -57,10 +57,12 @@ leaderboardRoutes.get('/', async (c) => {
      JOIN (
        SELECT rp.user_id, SUM(rp.total_tokens) AS tokens, COUNT(DISTINCT rp.room_id) AS games
        FROM room_players rp
+       JOIN users gu ON gu.id = rp.user_id AND gu.is_guest = 0
        ${join}
        WHERE ${where}
        GROUP BY rp.user_id
      ) p ON p.user_id = u.id
+     WHERE u.is_guest = 0
      LEFT JOIN (
        SELECT ra.user_id,
          SUM(CASE WHEN ra.is_correct = 1 THEN 1 ELSE 0 END) AS correct,
@@ -84,6 +86,7 @@ leaderboardRoutes.get('/', async (c) => {
     `SELECT COUNT(DISTINCT rp.user_id) AS players,
        COALESCE(SUM(rp.total_tokens), 0) AS tokens
      FROM room_players rp
+     JOIN users gu ON gu.id = rp.user_id AND gu.is_guest = 0
      ${join}
      WHERE ${where}`
   )
@@ -93,6 +96,19 @@ leaderboardRoutes.get('/', async (c) => {
   let me = null
   const user = c.get('user')
   if (user?.user_id) {
+    const meRow = await c.env.DB.prepare('SELECT is_guest FROM users WHERE id = ?')
+      .bind(user.user_id)
+      .first<{ is_guest?: number }>()
+    if (meRow?.is_guest) {
+      return c.json({
+        period,
+        entries,
+        me: null,
+        total_players: totals?.players || 0,
+        total_tokens: totals?.tokens || 0,
+        updated_at: Date.now(),
+      })
+    }
     const mine = await c.env.DB.prepare(
       `SELECT COALESCE(SUM(rp.total_tokens), 0) AS tokens,
          COUNT(DISTINCT rp.room_id) AS games
