@@ -135,17 +135,24 @@ authRoutes.post('/guest', zValidator('json', guestSchema), async (c) => {
   const limit = await checkKeyRateLimit(c.env, `rl:guest:${ip}`, { limit: 20, windowSeconds: 3600 })
   if (!limit.allowed) return tooManyRequests(c, limit.retryAfter)
 
-  // Remove guest rows from the last 24 hours that are now out of date. Their
-  // history disappears with them.
+  // Remove guest rows older than 24 hours. Their history disappears with them.
+  // Foreign keys point at users from rooms, rounds and answers, so clear those
+  // links first: guest-hosted rooms are deleted (cascading their rounds and
+  // answers), and real players' rounds keep working with the guest reference
+  // set to NULL. The whole cleanup runs as one D1 batch so a failure leaves no
+  // half-deleted guest behind.
   try {
     const cutoff = now() - 24 * 60 * 60
-    await c.env.DB.prepare(
-      'DELETE FROM round_answers WHERE user_id IN (SELECT id FROM users WHERE is_guest = 1 AND created_at < ?)'
-    ).bind(cutoff).run()
-    await c.env.DB.prepare(
-      'DELETE FROM room_players WHERE user_id IN (SELECT id FROM users WHERE is_guest = 1 AND created_at < ?)'
-    ).bind(cutoff).run()
-    await c.env.DB.prepare('DELETE FROM users WHERE is_guest = 1 AND created_at < ?').bind(cutoff).run()
+    const expiredGuests = 'SELECT id FROM users WHERE is_guest = 1 AND created_at < ?'
+    await c.env.DB.batch([
+      c.env.DB.prepare(`DELETE FROM rooms WHERE host_user_id IN (${expiredGuests})`).bind(cutoff),
+      c.env.DB.prepare(`UPDATE round_answers SET trusted_seer_id = NULL WHERE trusted_seer_id IN (${expiredGuests})`).bind(cutoff),
+      c.env.DB.prepare(`UPDATE rounds SET seer_user_id = NULL WHERE seer_user_id IN (${expiredGuests})`).bind(cutoff),
+      c.env.DB.prepare(`UPDATE rounds SET skeptic_user_id = NULL WHERE skeptic_user_id IN (${expiredGuests})`).bind(cutoff),
+      c.env.DB.prepare(`DELETE FROM round_answers WHERE user_id IN (${expiredGuests})`).bind(cutoff),
+      c.env.DB.prepare(`DELETE FROM room_players WHERE user_id IN (${expiredGuests})`).bind(cutoff),
+      c.env.DB.prepare('DELETE FROM users WHERE is_guest = 1 AND created_at < ?').bind(cutoff),
+    ])
   } catch (e) {
     console.error('Guest cleanup failed:', e)
   }
@@ -160,8 +167,8 @@ authRoutes.post('/guest', zValidator('json', guestSchema), async (c) => {
     external_auth_source: 'guest',
     password_hash: null,
     created_at: createdAt,
+    is_guest: 1,
   })
-  await c.env.DB.prepare('UPDATE users SET is_guest = 1 WHERE id = ?').bind(id).run()
 
   const token = await signToken({ user_id: id, role: 'player' }, c.env)
   return c.json(

@@ -62,7 +62,6 @@ leaderboardRoutes.get('/', async (c) => {
        WHERE ${where}
        GROUP BY rp.user_id
      ) p ON p.user_id = u.id
-     WHERE u.is_guest = 0
      LEFT JOIN (
        SELECT ra.user_id,
          SUM(CASE WHEN ra.is_correct = 1 THEN 1 ELSE 0 END) AS correct,
@@ -70,6 +69,7 @@ leaderboardRoutes.get('/', async (c) => {
        FROM round_answers ra
        GROUP BY ra.user_id
      ) a ON a.user_id = u.id
+     WHERE u.is_guest = 0
      ORDER BY tokens DESC, u.display_name COLLATE NOCASE ASC
      LIMIT ?`
   )
@@ -147,7 +147,7 @@ leaderboardRoutes.get('/', async (c) => {
              SELECT rp.user_id, SUM(rp.total_tokens) AS tokens, u.display_name
              FROM room_players rp
              ${join}
-             JOIN users u ON u.id = rp.user_id
+             JOIN users u ON u.id = rp.user_id AND u.is_guest = 0
              WHERE ${where}
              GROUP BY rp.user_id
              HAVING tokens > ? OR (tokens = ? AND lower(u.display_name) < lower(?))

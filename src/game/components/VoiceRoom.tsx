@@ -128,8 +128,14 @@ export function VoiceHeaderControl({ roomCode }: { roomCode: string }) {
 export function VoiceTableCard({ roomCode }: { roomCode: string }) {
   const status = useVoiceRoom((s) => s.status);
   const error = useVoiceRoom((s) => s.error);
-  const join = useVoiceRoom((s) => s.join);
   const [setupOpen, setSetupOpen] = useState(false);
+
+  // Joining replaces the setup card with the live panel, so the modal is
+  // unmounted before its own close effect can run. Clear the flag here so it
+  // does not pop back open when the player later leaves voice.
+  useEffect(() => {
+    if (status === "live") setSetupOpen(false);
+  }, [status]);
 
   if (status === "live") {
     return (

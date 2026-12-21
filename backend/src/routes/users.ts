@@ -110,6 +110,7 @@ usersRoutes.get('/me/profile', AuthMiddleware, async (c) => {
     `SELECT COUNT(*) AS ahead FROM (
        SELECT rp.user_id, SUM(rp.total_tokens) AS tokens
        FROM room_players rp
+       JOIN users gu ON gu.id = rp.user_id AND gu.is_guest = 0
        JOIN rooms r ON r.id = rp.room_id
        WHERE r.status <> 'lobby'
        GROUP BY rp.user_id
@@ -122,6 +123,7 @@ usersRoutes.get('/me/profile', AuthMiddleware, async (c) => {
   const totals = await c.env.DB.prepare(
     `SELECT COUNT(DISTINCT rp.user_id) AS players
      FROM room_players rp
+     JOIN users gu ON gu.id = rp.user_id AND gu.is_guest = 0
      JOIN rooms r ON r.id = rp.room_id
      WHERE r.status <> 'lobby'`
   ).first<{ players: number }>()

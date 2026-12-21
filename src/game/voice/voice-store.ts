@@ -32,6 +32,8 @@ let meeting: Client | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let attempt = 0;
 let joining = false;
+/** Counts "the browser blocked remote audio playback" events from the SDK. */
+let autoplayErrors = 0;
 
 function clearPoll() {
   if (pollTimer) {
@@ -78,6 +80,10 @@ function refresh(forceStatus = false) {
   ) {
     return;
   }
+  // Duck the game soundtrack while the voice table is live, so players do not
+  // have to mute the music by hand. Every exit path calls dispose/leave, which
+  // clears the duck.
+  setVoiceDuck(status === "live");
   useVoiceRoom.setState({
     status,
     muted: snap.muted,
@@ -154,10 +160,15 @@ function wireEvents(client: Client, myAttempt: number) {
     });
   });
 
-  client.self.on("autoplayError", () => {
-    if (client === meeting && myAttempt === attempt) {
-      useVoiceRoom.setState({ needsAudioUnlock: true });
-    }
+  client.self.on("autoplayError", (error?: unknown) => {
+    if (client !== meeting || myAttempt !== attempt) return;
+    // A new remote track replaces the audio stream and aborts the previous
+    // play() call. The SDK calls play() again for the new track, so this is
+    // not a blocked-autoplay problem and must not raise the unlock prompt.
+    const e = error as { name?: string; message?: string } | null;
+    if (e?.name === "AbortError" || /interrupted by a new load/i.test(e?.message || "")) return;
+    autoplayErrors++;
+    useVoiceRoom.setState({ needsAudioUnlock: true });
   });
 
   client.self.on("mediaPermissionError", (payload) => {
@@ -321,9 +332,14 @@ export const useVoiceRoom = create<VoiceState>((set, get) => ({
   unlockAudio: async () => {
     const client = meeting;
     if (!client) return;
+    const before = autoplayErrors;
     try {
       await client.self.playAudio();
-      set({ needsAudioUnlock: false });
+      // The SDK reports a blocked play() through the autoplayError event, not
+      // a rejected promise. Give that event a moment to fire before we decide
+      // whether the tap actually unlocked sound.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      set({ needsAudioUnlock: client === meeting && autoplayErrors !== before });
     } catch {
       set({ needsAudioUnlock: true });
     }
