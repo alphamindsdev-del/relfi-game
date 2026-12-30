@@ -1184,26 +1184,47 @@ export class RoomState extends DurableObject {
   }
 
   async saveRoundToD1(correctCategoryId: string, tokensAwarded: Record<string, number>) {
+    // Snapshot the round before any await. A fast host can advance to the next
+    // round while the D1 writes are in flight. The snapshot keeps the picks,
+    // roles and answer key tied to the round that was just revealed.
+    const snapshot = {
+      roomId: this.storage.roomId,
+      cardId: this.storage.currentCardId,
+      roundNumber: this.storage.currentRoundNumber || this.storage.roundIndex + 1,
+      startedAt: this.storage.roundStartTime,
+      challengeType: this.storage.challengeType || 'map',
+      correctFlip: this.storage.correctFlip,
+      players: this.storage.players.map((p) => ({
+        userId: p.userId,
+        isBot: !!p.isBot,
+        connected: p.connected,
+        pick: p.pick,
+        decision: p.decision,
+        trustedSeerId: p.trustedSeerId,
+        tokens: p.tokens,
+        role: p.role,
+      })),
+    }
     try {
       const db = this.env.DB
       const roundId = crypto.randomUUID()
       const timestamp = Math.floor(Date.now() / 1000)
-      const isFlip = this.storage.challengeType === 'flip'
-      const correctAnswer = isFlip ? this.storage.correctFlip : correctCategoryId
-      const seer = isFlip ? undefined : this.storage.players.find((p) => p.role === 'seer')
-      const skeptic = this.storage.players.find((p) => p.role === 'skeptic')
+      const isFlip = snapshot.challengeType === 'flip'
+      const correctAnswer = isFlip ? snapshot.correctFlip : correctCategoryId
+      const seer = isFlip ? undefined : snapshot.players.find((p) => p.role === 'seer')
+      const skeptic = snapshot.players.find((p) => p.role === 'skeptic')
 
       await db.prepare(
         `INSERT INTO rounds (id, room_id, statement_card_id, round_number, seer_user_id, skeptic_user_id, started_at, completed_at, challenge_type)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(roundId, this.storage.roomId, this.storage.currentCardId, this.storage.currentRoundNumber || this.storage.roundIndex + 1,
+      ).bind(roundId, snapshot.roomId, snapshot.cardId, snapshot.roundNumber,
         seer?.userId || null, skeptic?.userId || null,
-        Math.floor((this.storage.roundStartTime || Date.now()) / 1000), timestamp,
-        this.storage.challengeType || 'map'
+        Math.floor((snapshot.startedAt || Date.now()) / 1000), timestamp,
+        snapshot.challengeType
       ).run()
 
       // Guests never keep history or tokens: skip them when saving the round.
-      const humanIds = this.storage.players.filter((p) => !p.isBot).map((p) => p.userId)
+      const humanIds = snapshot.players.filter((p) => !p.isBot).map((p) => p.userId)
       const guestIds = new Set<string>()
       if (humanIds.length > 0) {
         try {
@@ -1214,7 +1235,7 @@ export class RoomState extends DurableObject {
         } catch {}
       }
 
-      for (const p of this.storage.players) {
+      for (const p of snapshot.players) {
         if (p.isBot || guestIds.has(p.userId)) continue
         if (!p.connected && p.pick === undefined && tokensAwarded[p.userId] === undefined) continue
         const decisionMap: Record<string, string> = { follow: 'followed_seer', solo: 'went_solo' }
@@ -1230,16 +1251,16 @@ export class RoomState extends DurableObject {
         ).run()
       }
 
-      for (const p of this.storage.players) {
+      for (const p of snapshot.players) {
         if (p.isBot) continue
         if (guestIds.has(p.userId)) {
           await db.prepare('UPDATE room_players SET total_tokens = 0 WHERE room_id = ? AND user_id = ?')
-            .bind(this.storage.roomId, p.userId).run()
+            .bind(snapshot.roomId, p.userId).run()
           continue
         }
         if (!p.connected && p.tokens === 0 && p.pick === undefined) continue
         await db.prepare('UPDATE room_players SET total_tokens = ? WHERE room_id = ? AND user_id = ?')
-          .bind(p.tokens, this.storage.roomId, p.userId).run()
+          .bind(p.tokens, snapshot.roomId, p.userId).run()
       }
     } catch (e) {
       console.error('Failed to save round to D1:', e)
