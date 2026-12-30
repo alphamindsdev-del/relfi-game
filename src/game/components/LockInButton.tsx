@@ -8,10 +8,14 @@ export function LockInButton({
   disabled,
   locked,
   onLock,
+  label = "Map it",
+  lockedLabel = "Mapped",
 }: {
   disabled?: boolean;
   locked?: boolean;
   onLock: () => void;
+  label?: string;
+  lockedLabel?: string;
 }) {
   const soundOn = useGame((s) => s.soundOn);
   return (
@@ -33,7 +37,7 @@ export function LockInButton({
       )}
     >
       {locked ? <Check className="h-5 w-5" strokeWidth={3} /> : <Lock className="h-5 w-5" strokeWidth={2.5} />}
-      {locked ? "Mapped" : "Map it"}
+      {locked ? lockedLabel : label}
     </motion.button>
   );
 }

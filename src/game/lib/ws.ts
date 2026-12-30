@@ -73,7 +73,19 @@ export class RelFiSocket {
 
     this.ws.onclose = (ev) => {
       this.stopHeartbeat()
-      if (!this.intentionalClose && this.reconnectAttempts < this.maxReconnectAttempts) {
+      if (this.intentionalClose) return
+      // 4003 means the host did not admit this player. Retrying cannot help.
+      if (ev.code === 4003) {
+        this.intentionalClose = true
+        this.handlers.forEach((handler) =>
+          handler({
+            type: 'join:rejected',
+            message: 'The host did not let you into the room.',
+          } as WsServerEvent)
+        )
+        return
+      }
+      if (this.reconnectAttempts < this.maxReconnectAttempts) {
         const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000)
         this.reconnectTimeout = setTimeout(() => this.attemptReconnect(), delay)
       } else if (!this.intentionalClose && this.reconnectAttempts >= this.maxReconnectAttempts) {

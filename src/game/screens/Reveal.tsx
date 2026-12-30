@@ -9,6 +9,7 @@ import { ConfettiBurst } from "../components/Confetti";
 import { useGame } from "../state/store";
 import { useAuth } from "../state/auth-store";
 import { sfx } from "../audio/sound";
+import { getFlipPrinciple } from "../lib/facts";
 import type { Role } from "../lib/types";
 
 const ROLE_META: Record<string, { label: string; Icon: typeof Eye }> = {
@@ -41,11 +42,15 @@ export function Reveal() {
 
   const correctCategoryId: string | undefined = revealData?.correctCategoryId;
   const correct = categories.find((c) => c.id === correctCategoryId);
+  const isFlip = revealData?.challengeType === "flip";
+  const correctPrinciple = getFlipPrinciple(revealData?.correctFlip);
+  // FLIP answers are principle codes (A/R/O/P/E); MAP answers are category ids.
+  const correctAnswerId: string | undefined = isFlip ? revealData?.correctFlip : correctCategoryId;
   const youEarned = round[youId]?.awarded ?? 0;
   const hasResult = !!youId && !!round[youId];
-  // Win or lose follows the player's mapping, not only the tokens. A Seer with
+  // Win or lose follows the player's answer, not only the tokens. A Seer with
   // the right answer earns 0 tokens when nobody follows, but still got it right.
-  const youCorrect = hasResult && !!correctCategoryId && round[youId]?.pick === correctCategoryId;
+  const youCorrect = hasResult && !!correctAnswerId && round[youId]?.pick === correctAnswerId;
   const isHost = !!user && hostUserId === user.id;
 
   // The burst lands with the result cue, 460 ms after the reveal opens.
@@ -86,7 +91,9 @@ export function Reveal() {
     );
   }
 
-  const explanation = frictionExplanation || correct?.definition;
+  const explanation = isFlip
+    ? (revealData?.flipExplanation || frictionExplanation || correctPrinciple?.meaning)
+    : (frictionExplanation || correct?.definition);
 
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-5xl flex-col px-4 pb-4 pt-[4.25rem] md:h-[100dvh] md:px-6">
@@ -118,7 +125,19 @@ export function Reveal() {
               transition={{ duration: 0.55, ease: [0.2, 0.9, 0.3, 1] }}
               className="mt-2 flex flex-col items-center gap-3 md:flex-row md:items-center"
             >
-              {correct ? (
+              {isFlip && correctPrinciple ? (
+                <>
+                  <div className="font-code grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-ink bg-[#fff1a8] text-lg text-ink shadow-[3px_3px_0_#101012]">
+                    {correctPrinciple.code}
+                  </div>
+                  <div>
+                    <h1 className="font-display text-[2rem] font-extrabold leading-[1.08] sm:text-4xl">
+                      {revealData?.correctFlipName || correctPrinciple.name}
+                    </h1>
+                    <div className="eyebrow mt-1 text-primary">FLIP TO FACT</div>
+                  </div>
+                </>
+              ) : correct ? (
                 <>
                   <div
                     className="font-code grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-ink text-lg text-ink shadow-[3px_3px_0_#101012]"
@@ -191,7 +210,7 @@ export function Reveal() {
         {/* Table */}
         <div className="flex min-h-0 min-w-0 w-full flex-col justify-center gap-2">
           <div className="flex shrink-0 items-center justify-between gap-x-2 px-1">
-            <span className="eyebrow text-ink">How everyone mapped it</span>
+            <span className="eyebrow text-ink">{isFlip ? "How everyone flipped it" : "How everyone mapped it"}</span>
             <span className="shrink-0 whitespace-nowrap text-xs font-bold text-ink/60">
               {Object.keys(round).length} {Object.keys(round).length === 1 ? "answer" : "answers"}
             </span>
@@ -201,7 +220,8 @@ export function Reveal() {
             {players.map((p, i) => {
               const r = round[p.id];
               const pick = categories.find((c) => c.id === r?.pick);
-              const right = !!correctCategoryId && r?.pick === correctCategoryId;
+              const flipPick = isFlip ? getFlipPrinciple(r?.pick) : undefined;
+              const right = !!correctAnswerId && r?.pick === correctAnswerId;
               const meta = ROLE_META[(r?.role ?? "solo") as Role];
               const isYou = p.id === youId;
               const followed = r?.decision === "follow";
@@ -226,16 +246,23 @@ export function Reveal() {
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="inline-flex items-center gap-1 font-label text-[10px] uppercase tracking-[0.06em] text-ink/65">
-                        {meta && <meta.Icon className="h-3 w-3 shrink-0" />}
-                        <span>{meta?.label ?? "Player"}</span>
-                        {mode !== "solo" && (followed || r?.decision === "solo") && (
-                          <span className="hidden sm:inline">
-                            · {followed ? "followed the Seer" : "went solo"}
-                          </span>
-                        )}
-                      </span>
-                      {pick ? (
+                      {!isFlip && (
+                        <span className="inline-flex items-center gap-1 font-label text-[10px] uppercase tracking-[0.06em] text-ink/65">
+                          {meta && <meta.Icon className="h-3 w-3 shrink-0" />}
+                          <span>{meta?.label ?? "Player"}</span>
+                          {mode !== "solo" && (followed || r?.decision === "solo") && (
+                            <span className="hidden sm:inline">
+                              · {followed ? "followed the Seer" : "went solo"}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {flipPick ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-2 py-0.5 text-[11px] font-bold text-ink">
+                          <span className="grid h-4 w-4 place-items-center rounded bg-[#fff1a8] text-[10px] font-extrabold">{flipPick.code}</span>
+                          {flipPick.name}
+                        </span>
+                      ) : pick ? (
                         <CategoryChip category={pick} size="sm" />
                       ) : (
                         <span className="rounded-full border-2 border-ink/15 px-2.5 py-1 text-[11px] font-bold text-muted-foreground">

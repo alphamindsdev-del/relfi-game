@@ -2,8 +2,10 @@ import { DurableObject } from 'cloudflare:workers'
 import { computeScores, type Mode, type Decision } from './scoring'
 import { createVoiceMeeting } from '../lib/realtimekit'
 import { storeGet, storeDelete } from '../lib/store'
+import { FACTS_PRINCIPLES, flipPrincipleForCategory, normalizeFlipPrinciple, type FlipCode } from '../lib/facts'
 
 export type Phase = 'lobby' | 'role_assignment' | 'statement_revealed' | 'reveal' | 'leaderboard' | 'game_ended'
+export type ChallengeType = 'map' | 'flip'
 
 interface PlayerState {
   userId: string
@@ -33,6 +35,18 @@ interface CardData {
   clue_type: string
   clue_content?: string
   friction_explanation?: string
+  flip_principle?: string | null
+  flip_explanation?: string | null
+  audience?: string | null
+  challenge_type?: string | null
+}
+
+/** Someone who asked to join a game that is already running, waiting for the host. */
+interface PendingJoiner {
+  userId: string
+  displayName: string
+  avatarUrl?: string
+  socket: WebSocket
 }
 
 interface RoomStorage {
@@ -59,6 +73,10 @@ interface RoomStorage {
   roundStartTime?: number
   initialized: boolean
   timerSeconds: number
+  /** MAP or FLIP for the round on screen. Auto cards alternate. */
+  challengeType?: ChallengeType
+  correctFlip?: FlipCode
+  flipExplanation?: string
   /** Kept so a player who reloads on the reveal still sees the answer. */
   lastReveal?: {
     correctCategoryId: string
@@ -66,6 +84,10 @@ interface RoomStorage {
     perPlayerAnswers: any[]
     frictionExplanation?: string
     tokensAwarded: Record<string, number>
+    challengeType?: ChallengeType
+    correctFlip?: FlipCode
+    correctFlipName?: string
+    flipExplanation?: string
   }
 }
 
@@ -77,26 +99,35 @@ type ServerEvent =
   | { type: 'player:connection'; userId: string; status: 'connected' | 'disconnected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
   | { type: 'round:role_assigned'; role: 'seer' | 'skeptic' | 'solo' }
-  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; statementVideoUrl?: string; categoryOptions: any[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, 'seer' | 'skeptic' | 'solo'> }
+  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; statementVideoUrl?: string; categoryOptions: any[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, 'seer' | 'skeptic' | 'solo'>; challengeType?: ChallengeType; flipOptions?: any[] }
   | { type: 'seer:clue'; clueVariant: string; cluePayload?: string; clueType?: string; clueContent?: string }
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string; pick?: string }
   | { type: 'seer:pick_revealed'; userId: string; pick: string }
-  | { type: 'round:reveal'; correctCategoryId: string; correctCategoryName?: string; perPlayerAnswers: any[]; frictionExplanation?: string; tokensAwarded: Record<string, number> }
+  | { type: 'round:reveal'; correctCategoryId: string; correctCategoryName?: string; perPlayerAnswers: any[]; frictionExplanation?: string; tokensAwarded: Record<string, number>; challengeType?: ChallengeType; correctFlip?: FlipCode; correctFlipName?: string; flipExplanation?: string }
   | { type: 'leaderboard:update'; standings: any[] }
   | { type: 'game:ended'; finalStandings: any[] }
   | { type: 'lobby:countdown'; seconds: number }
   | { type: 'host:changed'; hostUserId: string }
   | { type: 'phase:changed'; phase: Phase; seconds?: number; timerEnd?: number; maxRounds?: number }
+  | { type: 'join:request'; userId: string; displayName: string; avatarUrl?: string }
+  | { type: 'join:resolved'; userId: string }
+  | { type: 'join:pending' }
+  | { type: 'join:rejected'; message?: string }
   | { type: 'error'; code: string; message: string }
 
 const BOT_NAMES = ['Milo', 'Nora', 'Theo', 'Ivy', 'Remy']
+
+/** Most rounds a room can play. Cards repeat in a loop when rounds exceed the deck. */
+export const MAX_ROUNDS = 50
 
 export class RoomState extends DurableObject {
   storage: RoomStorage
   env: any
   private sockets: Map<string, WebSocket> = new Map()
   private spectatorSockets: Set<WebSocket> = new Set()
+  /** Requests from players who want to enter a game that has already started. */
+  private pending: Map<string, PendingJoiner> = new Map()
   private voiceMeetingPromise: Promise<string> | null = null
 
   constructor(ctx: DurableObjectState, env: any) {
@@ -117,6 +148,7 @@ export class RoomState extends DurableObject {
       seerIndex: 0,
       initialized: false,
       timerSeconds: 45,
+      challengeType: 'map',
     }
   }
 
@@ -182,9 +214,14 @@ export class RoomState extends DurableObject {
        WHERE dc.deck_id = ? AND c.is_active = 1`
     ).bind(room.deck_id).all()
 
+    // Solo rooms use the solo and shared questions; group rooms use the group
+    // and shared questions. This keeps solo answers out of group games.
+    const audience = room.mode === 'solo' ? 'solo' : 'group'
     const deckCards = await db.prepare(
-      'SELECT id FROM statement_cards WHERE deck_id = ? AND is_active = 1 ORDER BY sort_order ASC'
-    ).bind(room.deck_id).all()
+      `SELECT id FROM statement_cards
+       WHERE deck_id = ? AND is_active = 1 AND (audience = 'both' OR audience = ?)
+       ORDER BY sort_order ASC`
+    ).bind(room.deck_id, audience).all()
 
     const existingPlayers = await db.prepare(
       'SELECT user_id, total_tokens FROM room_players WHERE room_id = ? AND left_at IS NULL'
@@ -204,7 +241,7 @@ export class RoomState extends DurableObject {
       [this.storage.cardIds[i], this.storage.cardIds[j]] = [this.storage.cardIds[j], this.storage.cardIds[i]]
     }
 
-    this.storage.maxRounds = Math.min(this.storage.cardIds.length, 10)
+    this.storage.maxRounds = Math.min(Math.max(this.storage.cardIds.length, 1), 10)
 
     for (const p of (existingPlayers.results || []) as any[]) {
       const info = await this.fetchAndSetUserInfo(p.user_id)
@@ -284,6 +321,7 @@ export class RoomState extends DurableObject {
     const ticket = new URL(request.url).searchParams.get('ticket')
     let userId = ''
     let roomId = ''
+    let pendingTicket = false
 
     if (ticket) {
       const ticketData = await storeGet(this.env.DB, `ticket:${ticket}`)
@@ -291,6 +329,7 @@ export class RoomState extends DurableObject {
         const parsed = JSON.parse(ticketData)
         userId = parsed.user_id
         roomId = parsed.room_id
+        pendingTicket = parsed.pending === true
         await storeDelete(this.env.DB, `ticket:${ticket}`)
       }
     }
@@ -307,6 +346,43 @@ export class RoomState extends DurableObject {
       return new Response(null, { status: 101, webSocket: client })
     }
 
+    // A player who asks to join after the game has started waits in the
+    // waiting room until the host admits them. Seated players skip this.
+    const seated = this.storage.players.find((p) => p.userId === userId)
+    if (pendingTicket && !seated) {
+      if (this.storage.phase === 'game_ended') {
+        this.sendTo(server, {
+          type: 'join:rejected',
+          message: 'This game has ended. Start a new room to play again.',
+        })
+        server.close(4003, 'Game ended')
+        return new Response(null, { status: 101, webSocket: client })
+      }
+      const info = await this.fetchAndSetUserInfo(userId)
+      const displayName = info?.displayName || `Player ${userId.slice(0, 4)}`
+      const previous = this.pending.get(userId)
+      if (previous && previous.socket !== server) {
+        try { previous.socket.close(4002, 'Replaced by new connection') } catch {}
+      }
+      this.pending.set(userId, { userId, displayName, avatarUrl: info?.avatarUrl, socket: server })
+      server.addEventListener('close', () => {
+        if (this.pending.get(userId)?.socket === server) {
+          this.pending.delete(userId)
+          this.sendToHost({ type: 'join:resolved', userId })
+        }
+      })
+      this.sendTo(server, { type: 'join:pending' })
+      // Only the host sees and answers waiting players.
+      this.sendToHost({ type: 'join:request', userId, displayName, avatarUrl: info?.avatarUrl })
+      return new Response(null, { status: 101, webSocket: client })
+    }
+
+    // A direct ticket replaces any old waiting request from the same player.
+    if (this.pending.has(userId)) {
+      this.pending.delete(userId)
+      this.sendToHost({ type: 'join:resolved', userId })
+    }
+
     let seerNeedsClue = false
     let isNewPlayer = false
 
@@ -318,7 +394,7 @@ export class RoomState extends DurableObject {
         existing.disconnectedAt = undefined
         this.broadcast({ type: 'player:connection', userId, status: 'reconnecting' })
 
-        if ((existing.role === 'seer' || existing.role === 'solo') && this.storage.phase === 'statement_revealed') {
+        if (this.storage.challengeType !== 'flip' && (existing.role === 'seer' || existing.role === 'solo') && this.storage.phase === 'statement_revealed') {
           seerNeedsClue = true
         }
       } else {
@@ -372,8 +448,9 @@ export class RoomState extends DurableObject {
     }
 
     this.sockets.set(userId, server)
+    this.attachPlayerSocket(userId, server)
 
-    this.sendTo(server, { type: 'room:state', state: this.getSanitizedState() })
+    this.sendTo(server, { type: 'room:state', state: this.getSanitizedState(userId) })
 
     // A reload on the reveal must not leave the player on "Revealing the answer...".
     if (this.storage.phase === 'reveal' && this.storage.lastReveal) {
@@ -383,16 +460,14 @@ export class RoomState extends DurableObject {
     // A late joiner who lands mid-round gets the full round package so they
     // can play the rest of the round, not sit on a blank screen.
     if (isNewPlayer && this.storage.phase === 'statement_revealed') {
-      const joined = this.storage.players.find((p) => p.userId === userId)
-      if (joined?.role) {
-        this.sendTo(server, { type: 'round:role_assigned', role: joined.role })
-      }
-      await this.sendCurrentRound(server)
-      if (joined?.role === 'seer' || joined?.role === 'solo') {
-        await this.sendSeerClue(server)
-      }
+      await this.sendRoundToLateJoiner(server, userId)
     }
 
+    return new Response(null, { status: 101, webSocket: client })
+  }
+
+  /** Hook a player's socket to the game and to disconnect cleanup. */
+  private attachPlayerSocket(userId: string, server: WebSocket) {
     server.addEventListener('message', async (msg: MessageEvent) => {
       try {
         const event = JSON.parse(msg.data as string)
@@ -408,8 +483,105 @@ export class RoomState extends DurableObject {
         this.handleDisconnect(userId)
       }
     })
+  }
 
-    return new Response(null, { status: 101, webSocket: client })
+  /** Send the live round, role and private clue to one player who joined late. */
+  private async sendRoundToLateJoiner(ws: WebSocket, userId: string) {
+    const joined = this.storage.players.find((p) => p.userId === userId)
+    if (joined?.role) {
+      this.sendTo(ws, { type: 'round:role_assigned', role: joined.role })
+    }
+    await this.sendCurrentRound(ws)
+    if (this.storage.challengeType !== 'flip' && (joined?.role === 'seer' || joined?.role === 'solo')) {
+      await this.sendSeerClue(ws)
+    }
+  }
+
+  /** The host said yes: seat the waiting player and send them the live round. */
+  private async admitPending(joiner: PendingJoiner) {
+    const userId = joiner.userId
+    let tokens = 0
+    try {
+      const prior = (await this.env.DB.prepare(
+        'SELECT total_tokens FROM room_players WHERE room_id = ? AND user_id = ?'
+      ).bind(this.storage.roomId, userId).first()) as { total_tokens?: number } | null
+      if (prior) {
+        tokens = prior.total_tokens || 0
+        await this.env.DB.prepare(
+          'UPDATE room_players SET left_at = NULL WHERE room_id = ? AND user_id = ?'
+        ).bind(this.storage.roomId, userId).run()
+      } else {
+        await this.env.DB.prepare(
+          'INSERT INTO room_players (room_id, user_id, total_tokens, joined_at) VALUES (?, ?, 0, ?)'
+        ).bind(this.storage.roomId, userId, Math.floor(Date.now() / 1000)).run()
+      }
+    } catch (e) {
+      console.error('Failed to save admitted player:', e)
+    }
+
+    const existing = this.storage.players.find((p) => p.userId === userId)
+    if (existing) {
+      existing.connected = true
+      existing.disconnectedAt = undefined
+    } else {
+      const player: PlayerState = {
+        userId,
+        displayName: joiner.displayName,
+        avatarUrl: joiner.avatarUrl,
+        connected: true,
+        ready: true,
+        locked: false,
+        tokens,
+      }
+      // In a running round the player joins as a skeptic (or solo in solo mode),
+      // the same as any late joiner.
+      if (this.storage.phase === 'statement_revealed') {
+        player.role = this.storage.mode === 'solo' ? 'solo' : 'skeptic'
+      }
+      this.storage.players.push(player)
+    }
+
+    const oldSocket = this.sockets.get(userId)
+    if (oldSocket && oldSocket.readyState !== WebSocket.CLOSED && oldSocket.readyState !== WebSocket.CLOSING) {
+      try { oldSocket.close(1000, 'Replaced by new connection') } catch {}
+    }
+
+    this.sendToHost({ type: 'join:resolved', userId })
+    this.broadcast({
+      type: 'player:joined',
+      userId,
+      displayName: joiner.displayName,
+      avatarUrl: joiner.avatarUrl,
+      ready: true,
+    })
+
+    this.sockets.set(userId, joiner.socket)
+    this.attachPlayerSocket(userId, joiner.socket)
+
+    this.sendTo(joiner.socket, { type: 'room:state', state: this.getSanitizedState(userId) })
+
+    if (this.storage.phase === 'reveal' && this.storage.lastReveal) {
+      this.sendTo(joiner.socket, { type: 'round:reveal', ...this.storage.lastReveal })
+    } else if (this.storage.phase === 'statement_revealed') {
+      await this.sendRoundToLateJoiner(joiner.socket, userId)
+    }
+
+    await this.persist()
+  }
+
+  /** Tell one waiting player the host said no, and close their socket. */
+  private rejectJoiner(joiner: PendingJoiner, message: string) {
+    this.sendTo(joiner.socket, { type: 'join:rejected', message })
+    try { joiner.socket.close(4003, 'Not admitted') } catch {}
+  }
+
+  /** Reject every waiting player (used when the game ends). */
+  private clearPending(message: string) {
+    for (const [userId, joiner] of [...this.pending.entries()]) {
+      this.pending.delete(userId)
+      this.sendToHost({ type: 'join:resolved', userId })
+      this.rejectJoiner(joiner, message)
+    }
   }
 
   async handleClientEvent(event: any, userId: string, server: WebSocket) {
@@ -429,24 +601,13 @@ export class RoomState extends DurableObject {
           return
         }
         const connectedPlayers = this.storage.players.filter((p) => p.connected)
-        const count = connectedPlayers.length
         const mode = this.storage.mode
 
-        if (mode === 'solo') {
-          if (count < 1) {
-            this.sendTo(server, { type: 'error', code: 'NOT_ENOUGH_PLAYERS', message: 'Need at least 1 connected player for Solo mode' })
-            return
-          }
-        } else if (mode === 'seer_skeptic') {
-          if (count !== 2) {
-            this.sendTo(server, { type: 'error', code: 'WRONG_PLAYER_COUNT', message: 'Seer & Skeptic mode requires exactly 2 players' })
-            return
-          }
-        } else if (mode === 'multiplayer_seer') {
-          if (count < 3 || count > 6) {
-            this.sendTo(server, { type: 'error', code: 'WRONG_PLAYER_COUNT', message: 'Multiplayer Seer mode requires between 3 and 6 players' })
-            return
-          }
+        // No fixed table size: any number of players can start once everyone
+        // at the table is ready. Solo still needs its one player.
+        if (connectedPlayers.length < 1) {
+          this.sendTo(server, { type: 'error', code: 'NOT_ENOUGH_PLAYERS', message: 'Need at least 1 connected player to start' })
+          return
         }
 
         const nonHostReady = connectedPlayers.filter((p) => p.userId !== this.storage.hostUserId).every((p) => p.ready)
@@ -461,7 +622,6 @@ export class RoomState extends DurableObject {
       case 'host:add_bot': {
         if (userId !== this.storage.hostUserId) return
         if (this.storage.phase !== 'lobby') return
-        if (this.storage.players.length >= 6) return
         const used = new Set(this.storage.players.map((p) => p.displayName))
         const name =
           BOT_NAMES.find((n) => !used.has(n)) ||
@@ -477,7 +637,7 @@ export class RoomState extends DurableObject {
         }
         this.storage.players.push(bot)
         this.broadcast({ type: 'player:joined', userId: bot.userId, displayName: bot.displayName, ready: bot.ready })
-        this.broadcast({ type: 'room:state', state: this.getSanitizedState() })
+        this.sendStateToAll()
         break
       }
 
@@ -491,8 +651,9 @@ export class RoomState extends DurableObject {
 
       case 'host:set_max_rounds': {
         if (userId !== this.storage.hostUserId) return
-        const cap = Math.max(1, this.storage.cardIds.length)
-        const rounds = Math.max(1, Math.min(parseInt(event.rounds, 10) || cap, cap))
+        // Any count up to MAX_ROUNDS works. When it is larger than the deck,
+        // the cards come round again in the same order.
+        const rounds = Math.max(1, Math.min(parseInt(event.rounds, 10) || this.storage.maxRounds, MAX_ROUNDS))
         this.storage.maxRounds = rounds
         this.broadcast({ type: 'phase:changed', phase: this.storage.phase, maxRounds: rounds })
         break
@@ -524,9 +685,32 @@ export class RoomState extends DurableObject {
       case 'host:end_game': {
         if (userId !== this.storage.hostUserId) return
         this.storage.phase = 'game_ended'
+        this.clearPending('This game has ended. Start a new room to play again.')
         const standings = this.getStandings()
         this.broadcast({ type: 'game:ended', finalStandings: standings })
         await this.flushToD1()
+        break
+      }
+
+      case 'host:respond_join': {
+        if (userId !== this.storage.hostUserId) {
+          this.sendTo(server, { type: 'error', code: 'FORBIDDEN', message: 'Only the host can admit players' })
+          return
+        }
+        const joiner = this.pending.get(event.userId)
+        if (!joiner) return
+        this.pending.delete(event.userId)
+        if (!event.admit) {
+          this.sendToHost({ type: 'join:resolved', userId: joiner.userId })
+          this.rejectJoiner(joiner, 'The host did not let you into the room.')
+          break
+        }
+        if (this.storage.phase === 'game_ended') {
+          this.sendToHost({ type: 'join:resolved', userId: joiner.userId })
+          this.rejectJoiner(joiner, 'This game has ended. Start a new room to play again.')
+          break
+        }
+        await this.admitPending(joiner)
         break
       }
 
@@ -535,6 +719,21 @@ export class RoomState extends DurableObject {
         if (!player || player.locked) return
         // Single answering phase: everyone locks here (seer and followers alike)
         if (this.storage.phase !== 'statement_revealed') return
+
+        if (this.storage.challengeType === 'flip') {
+          // FLIP rounds: the pick is one Facts Today principle code (A/R/O/P/E).
+          const code = normalizeFlipPrinciple(event.category_id)
+          if (!code) return
+          player.locked = true
+          player.pick = code
+          player.decision = 'solo'
+          player.trustedSeerId = undefined
+          this.broadcast({ type: 'player:locked', userId })
+          const connected = this.storage.players.filter((p) => p.connected)
+          if (connected.length === 0 || connected.every((p) => p.locked)) await this.doReveal()
+          break
+        }
+
         player.locked = true
         player.pick = event.category_id
         player.decision = event.decision || undefined
@@ -574,14 +773,18 @@ export class RoomState extends DurableObject {
 
   async startGame() {
     if (this.storage.cardIds.length === 0) {
-      this.broadcast({ type: 'error', code: 'NO_CARDS', message: 'Deck has no cards' })
+      this.broadcast({
+        type: 'error',
+        code: 'NO_CARDS',
+        message: 'This deck has no questions for this play mode. Add questions for solo or group play in the admin panel.',
+      })
       return
     }
 
     // Never deal a question to someone who has already seen its answer. Each
     // player's past answers live in D1, so a fresh room still remembers what
-    // that player has learned. If every card is spent, play the full deck again
-    // rather than leaving the table with nothing to answer.
+    // that player has learned. Unseen questions go first, then the rest of the
+    // deck follows so long games (20, 30 or more rounds) can repeat cards.
     const humans = this.storage.players
       .filter((p) => p.connected && !p.isBot)
       .map((p) => p.userId)
@@ -598,19 +801,25 @@ export class RoomState extends DurableObject {
           .all()
         const seen = new Set((seenRows.results || []).map((row: any) => row.card_id))
         const unseen = this.storage.cardIds.filter((id) => !seen.has(id))
-        if (unseen.length > 0) {
-          for (let i = unseen.length - 1; i > 0; i--) {
+        const spent = this.storage.cardIds.filter((id) => seen.has(id))
+        const shuffle = (list: string[]) => {
+          for (let i = list.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1))
-            ;[unseen[i], unseen[j]] = [unseen[j], unseen[i]]
+            ;[list[i], list[j]] = [list[j], list[i]]
           }
-          this.storage.cardIds = unseen
-          this.storage.maxRounds = Math.max(1, Math.min(this.storage.maxRounds, unseen.length))
+          return list
+        }
+        // Keep the full deck: unseen first, then seen cards, so a 30-round game
+        // on a 19-card deck cycles through the questions instead of stopping.
+        if (unseen.length > 0) {
+          this.storage.cardIds = [...shuffle(unseen), ...shuffle(spent)]
         }
       } catch (e) {
         console.error('Could not filter seen cards:', e)
       }
     }
 
+    this.storage.maxRounds = Math.max(1, Math.min(this.storage.maxRounds, MAX_ROUNDS))
     this.storage.roundIndex = 0
     await this.startNextRound()
   }
@@ -642,13 +851,16 @@ export class RoomState extends DurableObject {
   async startNextRound() {
     if (this.storage.roundIndex >= this.storage.maxRounds) {
       this.storage.phase = 'game_ended'
+      this.clearPending('This game has ended. Start a new room to play again.')
       const standings = this.getStandings()
       this.broadcast({ type: 'game:ended', finalStandings: standings })
       await this.flushToD1()
       return
     }
 
-    const cardId = this.storage.cardIds[this.storage.roundIndex]
+    // Cards repeat in a loop once the deck runs out, so 20 or 30 rounds work
+    // even on a short deck.
+    const cardId = this.storage.cardIds[this.storage.roundIndex % this.storage.cardIds.length]
     this.storage.currentCardId = cardId
 
     const db = this.env.DB
@@ -665,6 +877,16 @@ export class RoomState extends DurableObject {
     this.storage.frictionExplanation = card.friction_explanation || ''
     this.storage.currentRoundNumber = this.storage.roundIndex + 1
 
+    // Pick the challenge type for this round. A card can force MAP or FLIP;
+    // otherwise the game alternates MAP, FLIP, MAP, FLIP...
+    const forced = card.challenge_type === 'map' || card.challenge_type === 'flip' ? card.challenge_type : null
+    const challengeType: ChallengeType = forced || (this.storage.roundIndex % 2 === 0 ? 'map' : 'flip')
+    this.storage.challengeType = challengeType
+    const category = this.storage.categoryOptions.find((c) => c.id === card.correct_category_id)
+    this.storage.correctFlip = normalizeFlipPrinciple(card.flip_principle)
+      || flipPrincipleForCategory(category?.short_code, category?.name)
+    this.storage.flipExplanation = card.flip_explanation || ''
+
     for (const player of this.storage.players) {
       player.locked = false
       player.pick = undefined
@@ -674,7 +896,7 @@ export class RoomState extends DurableObject {
     }
 
     this.storage.phase = 'role_assignment'
-    this.assignRoles()
+    this.assignRoles(challengeType)
 
     for (const player of this.storage.players) {
       if (!player.connected) continue
@@ -700,6 +922,8 @@ export class RoomState extends DurableObject {
       timerSeconds: this.storage.timerSeconds,
       timerEnd: this.storage.timerEnd,
       maxRounds: this.storage.maxRounds,
+      challengeType,
+      flipOptions: FACTS_PRINCIPLES,
       roles: Object.fromEntries(
         this.storage.players
           .filter((p) => p.role !== undefined)
@@ -708,9 +932,9 @@ export class RoomState extends DurableObject {
     })
 
     for (const player of this.storage.players) {
-      // The Seer sees a clue in Seer modes. In Solo the player is both Seer and
-      // Skeptic, so the clue goes to them too when the card has one.
-      if ((player.role === 'seer' || player.role === 'solo') && player.connected) {
+      // The Seer sees a clue in MAP rounds only. FLIP rounds are answered
+      // directly by every player, with no Seer step.
+      if (challengeType === 'map' && (player.role === 'seer' || player.role === 'solo') && player.connected) {
         const ws = this.sockets.get(player.userId)
         if (ws) {
           this.sendTo(ws, {
@@ -746,6 +970,8 @@ export class RoomState extends DurableObject {
       timerSeconds: this.storage.timerSeconds,
       timerEnd: this.storage.timerEnd,
       maxRounds: this.storage.maxRounds,
+      challengeType: this.storage.challengeType || 'map',
+      flipOptions: FACTS_PRINCIPLES,
       roles: Object.fromEntries(
         this.storage.players
           .filter((p) => p.role !== undefined)
@@ -802,11 +1028,18 @@ export class RoomState extends DurableObject {
       pick = correct && Math.random() < 0.45 ? correct : options[Math.floor(Math.random() * options.length)].id
     }
 
+    if (this.storage.challengeType === 'flip') {
+      const correctFlip = this.storage.correctFlip
+      const codes = FACTS_PRINCIPLES.map((p) => p.code as string)
+      pick = correctFlip && Math.random() < 0.5 ? correctFlip : codes[Math.floor(Math.random() * codes.length)]
+      decision = 'solo'
+    }
+
     bot.locked = true
     bot.pick = pick
     bot.decision = decision
 
-    if (bot.role === 'seer') {
+    if (bot.role === 'seer' && this.storage.challengeType !== 'flip') {
       this.broadcast({ type: 'seer:pick_revealed', userId: bot.userId, pick })
     }
     this.broadcast({ type: 'player:locked', userId: bot.userId })
@@ -819,12 +1052,18 @@ export class RoomState extends DurableObject {
     await this.persist()
   }
 
-  assignRoles() {
+  assignRoles(challengeType: ChallengeType = this.storage.challengeType || 'map') {
     const connectedPlayers = this.storage.players.filter((p) => p.connected)
     if (connectedPlayers.length === 0) return
 
     if (this.storage.mode === 'solo') {
       for (const p of connectedPlayers) p.role = 'solo'
+      return
+    }
+
+    // FLIP rounds ask every player directly, so there is no Seer to follow.
+    if (challengeType === 'flip') {
+      for (const p of connectedPlayers) p.role = 'skeptic'
       return
     }
 
@@ -840,6 +1079,10 @@ export class RoomState extends DurableObject {
   async doReveal() {
     this.storage.phase = 'reveal'
     const correctCategoryId = this.storage.correctCategoryId!
+    const challengeType: ChallengeType = this.storage.challengeType || 'map'
+    const isFlip = challengeType === 'flip'
+    const correctFlip = this.storage.correctFlip
+    const correctAnswer = isFlip ? correctFlip : correctCategoryId
     const tokensAwarded: Record<string, number> = {}
     const isCorrectMap: Record<string, boolean> = {}
     const decisions: Record<string, Decision> = {}
@@ -851,25 +1094,34 @@ export class RoomState extends DurableObject {
     )
 
     for (const p of activePlayers) {
-      isCorrectMap[p.userId] = p.pick === correctCategoryId
+      isCorrectMap[p.userId] = p.pick === correctAnswer
       picks[p.userId] = p.pick
       if (p.decision) decisions[p.userId] = p.decision
-      if (p.role === 'seer') seerId = p.userId
+      if (p.role === 'seer' && !isFlip) seerId = p.userId
     }
 
-    const result = computeScores({
-      mode: this.storage.mode,
-      isCorrect: isCorrectMap,
-      decisions,
-      picks,
-      seerId,
-      allPlayerIds: activePlayers.map((p) => p.userId),
-    })
+    if (isFlip) {
+      // FLIP TO FACT: one answer per round. Correct = 2 tokens, wrong = 0.
+      for (const p of activePlayers) {
+        const earned = p.pick === correctAnswer ? 2 : 0
+        p.tokens += earned
+        tokensAwarded[p.userId] = earned
+      }
+    } else {
+      const result = computeScores({
+        mode: this.storage.mode,
+        isCorrect: isCorrectMap,
+        decisions,
+        picks,
+        seerId,
+        allPlayerIds: activePlayers.map((p) => p.userId),
+      })
 
-    for (const p of activePlayers) {
-      const earned = result.tokens[p.userId] || 0
-      p.tokens += earned
-      tokensAwarded[p.userId] = earned
+      for (const p of activePlayers) {
+        const earned = result.tokens[p.userId] || 0
+        p.tokens += earned
+        tokensAwarded[p.userId] = earned
+      }
     }
 
     const perPlayerAnswers = activePlayers
@@ -878,18 +1130,30 @@ export class RoomState extends DurableObject {
         displayName: p.displayName,
         role: p.role,
         pick: p.pick,
-        isCorrect: p.pick === correctCategoryId,
+        isCorrect: p.pick === correctAnswer,
         tokensAwarded: tokensAwarded[p.userId] || 0,
         decision: p.decision,
         trustedSeerId: p.trustedSeerId,
       }))
 
+    const correctFlipName = isFlip
+      ? FACTS_PRINCIPLES.find((x) => x.code === correctFlip)?.name
+      : undefined
+
     this.storage.lastReveal = {
-      correctCategoryId,
-      correctCategoryName: this.storage.categoryOptions.find((c) => c.id === correctCategoryId)?.name,
+      correctCategoryId: isFlip ? '' : correctCategoryId,
+      correctCategoryName: isFlip
+        ? undefined
+        : this.storage.categoryOptions.find((c) => c.id === correctCategoryId)?.name,
       perPlayerAnswers,
-      frictionExplanation: this.storage.frictionExplanation || '',
+      frictionExplanation: isFlip
+        ? (this.storage.flipExplanation || '')
+        : (this.storage.frictionExplanation || ''),
       tokensAwarded,
+      challengeType,
+      correctFlip: isFlip ? correctFlip : undefined,
+      correctFlipName,
+      flipExplanation: isFlip ? (this.storage.flipExplanation || '') : undefined,
     }
 
     this.broadcast({ type: 'round:reveal', ...this.storage.lastReveal })
@@ -924,15 +1188,18 @@ export class RoomState extends DurableObject {
       const db = this.env.DB
       const roundId = crypto.randomUUID()
       const timestamp = Math.floor(Date.now() / 1000)
-      const seer = this.storage.players.find((p) => p.role === 'seer')
+      const isFlip = this.storage.challengeType === 'flip'
+      const correctAnswer = isFlip ? this.storage.correctFlip : correctCategoryId
+      const seer = isFlip ? undefined : this.storage.players.find((p) => p.role === 'seer')
       const skeptic = this.storage.players.find((p) => p.role === 'skeptic')
 
       await db.prepare(
-        `INSERT INTO rounds (id, room_id, statement_card_id, round_number, seer_user_id, skeptic_user_id, started_at, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO rounds (id, room_id, statement_card_id, round_number, seer_user_id, skeptic_user_id, started_at, completed_at, challenge_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(roundId, this.storage.roomId, this.storage.currentCardId, this.storage.currentRoundNumber || this.storage.roundIndex + 1,
         seer?.userId || null, skeptic?.userId || null,
-        Math.floor((this.storage.roundStartTime || Date.now()) / 1000), timestamp
+        Math.floor((this.storage.roundStartTime || Date.now()) / 1000), timestamp,
+        this.storage.challengeType || 'map'
       ).run()
 
       // Guests never keep history or tokens: skip them when saving the round.
@@ -951,11 +1218,15 @@ export class RoomState extends DurableObject {
         if (p.isBot || guestIds.has(p.userId)) continue
         if (!p.connected && p.pick === undefined && tokensAwarded[p.userId] === undefined) continue
         const decisionMap: Record<string, string> = { follow: 'followed_seer', solo: 'went_solo' }
+        // MAP answers go in chosen_category_id; FLIP answers go in chosen_principle.
         await db.prepare(
-          `INSERT INTO round_answers (round_id, user_id, chosen_category_id, decision_type, trusted_seer_id, is_correct, tokens_awarded, locked_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(roundId, p.userId, p.pick || null, p.decision ? (decisionMap[p.decision] || p.decision) : null, p.trustedSeerId || null,
-          p.pick === correctCategoryId ? 1 : 0, tokensAwarded[p.userId] || 0, timestamp
+          `INSERT INTO round_answers (round_id, user_id, chosen_category_id, chosen_principle, decision_type, trusted_seer_id, is_correct, tokens_awarded, locked_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(roundId, p.userId,
+          isFlip ? null : (p.pick || null),
+          isFlip ? (p.pick || null) : null,
+          !isFlip && p.decision ? (decisionMap[p.decision] || p.decision) : null, p.trustedSeerId || null,
+          p.pick === correctAnswer ? 1 : 0, tokensAwarded[p.userId] || 0, timestamp
         ).run()
       }
 
@@ -1030,6 +1301,25 @@ export class RoomState extends DurableObject {
     try { ws.send(JSON.stringify(event)) } catch {}
   }
 
+  /** Send an event only to the host socket (waiting-join requests). */
+  private sendToHost(event: ServerEvent) {
+    const ws = this.sockets.get(this.storage.hostUserId)
+    if (ws) this.sendTo(ws, event)
+  }
+
+  /** Each player gets a room state built for them, so only the host sees waiting joiners. */
+  private sendStateToAll() {
+    for (const [userId, ws] of this.sockets.entries()) {
+      const player = this.storage.players.find((p) => p.userId === userId)
+      if (player?.connected) {
+        this.sendTo(ws, { type: 'room:state', state: this.getSanitizedState(userId) })
+      }
+    }
+    for (const ws of this.spectatorSockets) {
+      this.sendTo(ws, { type: 'room:state', state: this.getSpectatorState() })
+    }
+  }
+
   private broadcast(event: ServerEvent) {
     if (event.type === 'seer:clue' || event.type === 'round:role_assigned') return
     for (const [userId, ws] of this.sockets.entries()) {
@@ -1076,8 +1366,9 @@ export class RoomState extends DurableObject {
     } catch { return null }
   }
 
-  private getSanitizedState() {
+  private getSanitizedState(requesterId?: string) {
     const afterReveal = this.storage.phase === 'reveal' || this.storage.phase === 'leaderboard' || this.storage.phase === 'game_ended'
+    const isHost = !!requesterId && requesterId === this.storage.hostUserId
     // The seer's pick is public once locked so others can choose to follow.
     const pickVisibleFor = (p: PlayerState) =>
       afterReveal || (p.role === 'seer' && this.storage.phase === 'statement_revealed')
@@ -1111,6 +1402,20 @@ export class RoomState extends DurableObject {
       timerSeconds: this.storage.timerSeconds,
       timerEnd: this.storage.timerEnd,
       maxRounds: this.storage.maxRounds,
+      roundsCap: MAX_ROUNDS,
+      cardCount: this.storage.cardIds.length,
+      challengeType: this.storage.challengeType || 'map',
+      flipOptions: FACTS_PRINCIPLES,
+      // The waiting-joiner list is private to the host.
+      ...(isHost
+        ? {
+            joinRequests: [...this.pending.values()].map((p) => ({
+              userId: p.userId,
+              displayName: p.displayName,
+              avatarUrl: p.avatarUrl,
+            })),
+          }
+        : {}),
     }
   }
 

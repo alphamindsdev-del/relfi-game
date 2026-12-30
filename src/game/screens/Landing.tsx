@@ -25,6 +25,7 @@ import { useUi } from "../state/ui-store";
 import { sfx, unlockAudio } from "../audio/sound";
 import { MUSIC_TRACKS, getTrack } from "../audio/music";
 import { MusicPicker } from "../components/MusicPicker";
+import { RoundPicker, MAX_ROUNDS } from "../components/RoundPicker";
 import { ProfileContent } from "../components/ProfileContent";
 import { OnboardingTour, TOUR_START_EVENT } from "../components/OnboardingTour";
 import * as api from "../lib/api";
@@ -42,11 +43,10 @@ const PLAY_MODES: {
 }[] = [
   { id: "solo", label: "Solo", note: "1 player", Icon: User, color: "#FFD400", ink: "#101012" },
   { id: "bots", label: "With bots", note: "4 players", Icon: Bot, color: "#1FC8DC", ink: "#101012" },
-  { id: "friends", label: "With friends", note: "2 to 6", Icon: Users, color: "#E5232E", ink: "#FFFFFF" },
+  { id: "friends", label: "With friends", note: "Any number", Icon: Users, color: "#E5232E", ink: "#FFFFFF" },
 ];
 
 const TIMER_PRESETS = [20, 30, 45, 60, 90];
-const ROUND_PRESETS = [3, 5, 8, 10, 15];
 
 export function Landing() {
   const createAndHost = useGame((s) => s.createAndHost);
@@ -75,7 +75,6 @@ export function Landing() {
   const [deckError, setDeckError] = useState("");
   const [selectedDeckId, setSelectedDeckId] = useState("");
   const [playMode, setPlayMode] = useState<PlayMode | null>(null);
-  const [friendMode, setFriendMode] = useState<"seer_skeptic" | "multiplayer_seer">("multiplayer_seer");
   const [timerSeconds, setTimerSeconds] = useState(45);
   const [gameRounds, setGameRounds] = useState(5);
   const [loading, setLoading] = useState(false);
@@ -90,7 +89,12 @@ export function Landing() {
       .getDecks(true)
       .then((d) => {
         setDecks(d);
-        setSelectedDeckId((current) => current || d[0]?.id || "");
+        // Season 1 is the home deck. Keep a choice the player already made.
+        setSelectedDeckId((current) => {
+          if (current && d.some((deck) => deck.id === current)) return current;
+          const seasonOne = d.find((deck) => /season\s*0*1\b/i.test(deck.title));
+          return seasonOne?.id || d[0]?.id || "";
+        });
       })
       .catch(() => setDeckError("Could not load decks. Check your connection and try again."))
       .finally(() => setDecksLoading(false));
@@ -117,6 +121,9 @@ export function Landing() {
   useEffect(() => {
     useGame.setState({ maxRounds: gameRounds });
   }, [gameRounds]);
+
+  const selectedDeck = decks.find((d) => d.id === selectedDeckId);
+  const deckCardCount = selectedDeck?.card_count && selectedDeck.card_count > 0 ? selectedDeck.card_count : undefined;
 
   function openPlay() {
     unlockAudio();
@@ -155,7 +162,7 @@ export function Landing() {
       setSelectedDeckId(deck.id);
       if (playMode === "solo") await createAndHost(deck.id, "solo", 0);
       else if (playMode === "bots") await createAndHost(deck.id, "multiplayer_seer", 3);
-      else await createAndHost(deck.id, friendMode, 0);
+      else await createAndHost(deck.id, "multiplayer_seer", 0);
     } catch (e: any) {
       setAuthError(e.message || "Could not start the game");
     }
@@ -397,32 +404,6 @@ export function Landing() {
                     )}
                   </label>
 
-                  {playMode === "friends" && (
-                    <div className="flex gap-2">
-                      {(
-                        [
-                          { id: "seer_skeptic" as const, label: "2 players" },
-                          { id: "multiplayer_seer" as const, label: "3 to 6 players" },
-                        ]
-                      ).map((f) => (
-                        <button
-                          key={f.id}
-                          onClick={() => {
-                            sfx.tick();
-                            setFriendMode(f.id);
-                          }}
-                          className={`flex-1 rounded-xl border-2 px-2 py-2 font-label text-[10px] uppercase tracking-[0.04em] transition-colors ${
-                            friendMode === f.id
-                              ? "border-primary bg-[#fff1a8] text-ink"
-                              : "border-ink/20 text-muted-foreground hover:bg-[#fff6d6]"
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
                   <details className="rounded-xl border-2 border-ink bg-[#fffdf5] px-4 py-3">
                     <summary className="flex cursor-pointer list-none items-center justify-between font-label text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
                       Game settings
@@ -452,24 +433,7 @@ export function Landing() {
                       </div>
                       <div>
                         <div className="eyebrow mb-2">Rounds</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {ROUND_PRESETS.map((r) => (
-                            <button
-                              key={r}
-                              onClick={() => {
-                                sfx.tick();
-                                setGameRounds(r);
-                              }}
-                              className={`rounded-lg border-2 px-2.5 py-1.5 font-label text-[11px] transition-colors ${
-                                gameRounds === r
-                                  ? "border-primary bg-[#fff1a8] text-ink"
-                                  : "border-ink/20 text-muted-foreground hover:bg-white"
-                              }`}
-                            >
-                              {r}
-                            </button>
-                          ))}
-                        </div>
+                        <RoundPicker value={gameRounds} max={MAX_ROUNDS} cardCount={deckCardCount} onChange={setGameRounds} />
                       </div>
                     </div>
                     <div className="mt-4 border-t-2 border-ink/10 pt-3">

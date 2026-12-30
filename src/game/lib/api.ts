@@ -246,6 +246,10 @@ export async function createCard(deckId: string, data: {
   clue_type?: string
   clue_content?: string
   difficulty?: string
+  flip_principle?: string
+  flip_explanation?: string
+  audience?: string
+  challenge_type?: string
 }): Promise<ApiStatementCard> {
   return request(`/decks/${deckId}/cards`, {
     method: 'POST',
@@ -335,6 +339,7 @@ export async function generateCards(deckId: string, data: {
   difficulty: 'easy' | 'medium' | 'hard' | 'mixed'
   category_ids?: string[]
   topic?: string
+  audience?: 'both' | 'solo' | 'group'
 }): Promise<ApiGeneratedCard[]> {
   const res = await request<{ success: boolean; cards: ApiGeneratedCard[] }>('/admin/generate-cards', {
     method: 'POST',
@@ -420,7 +425,7 @@ export async function getRoom(code: string): Promise<ApiRoom> {
   return request(`/rooms/${code}`)
 }
 
-export async function joinRoom(code: string): Promise<{ room_id: string; ticket: string }> {
+export async function joinRoom(code: string): Promise<{ room_id: string; ticket: string; pending?: boolean }> {
   return request(`/rooms/${code}/join`, { method: 'POST' })
 }
 

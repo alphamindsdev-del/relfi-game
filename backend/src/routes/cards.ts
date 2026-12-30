@@ -6,9 +6,23 @@ import { now } from '../lib/db'
 import { uploadImage } from '../lib/uploads'
 import { AdminOnly } from '../middleware/admin-only'
 import { AuthMiddleware } from '../middleware/auth'
+import { flipPrincipleForCategory, normalizeFlipPrinciple } from '../lib/facts'
 import type { Env } from '../index'
 
 export const cardsRoutes = new Hono<{ Bindings: Env }>()
+
+/** Pick the FLIP answer key: use the supplied one, else derive it from the pattern. */
+async function resolveFlipPrinciple(env: Env, categoryId: string, supplied?: string | null): Promise<string> {
+  const given = normalizeFlipPrinciple(supplied)
+  if (given) return given
+  try {
+    const cat = await env.DB.prepare('SELECT short_code, name FROM categories WHERE id = ?')
+      .bind(categoryId).first() as { short_code?: string; name?: string } | null
+    return flipPrincipleForCategory(cat?.short_code, cat?.name)
+  } catch {
+    return 'A'
+  }
+}
 
 function computeClueFields(data: {
   clue_type?: string | null; clue_content?: string | null;
@@ -58,6 +72,7 @@ cardsRoutes.post('/:id/cards', AuthMiddleware, AdminOnly, zValidator('json', car
 
   const { clue_variant, clue_payload, clue_type, clue_content } = computeClueFields(data)
   const id = generateId()
+  const flipPrinciple = await resolveFlipPrinciple(c.env, data.correct_category_id, data.flip_principle)
 
   const nextRow = await c.env.DB.prepare(
     'SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM statement_cards WHERE deck_id = ?'
@@ -65,12 +80,13 @@ cardsRoutes.post('/:id/cards', AuthMiddleware, AdminOnly, zValidator('json', car
   const sortOrder = nextRow?.next_order || 1
 
   await c.env.DB.prepare(
-    `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, statement_video_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+    `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, statement_video_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, flip_principle, flip_explanation, audience, challenge_type, sort_order, is_active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
   ).bind(
     id, deckId, data.statement_text || '', data.statement_image_url || null, data.statement_video_url || null,
     data.correct_category_id, data.friction_explanation || null, clue_variant,
-    clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
+    clue_payload, clue_type, clue_content, data.difficulty, flipPrinciple,
+    data.flip_explanation || null, data.audience || 'both', data.challenge_type || 'auto', sortOrder, now()
   ).run()
 
   await linkAnswerToDeck(c.env, deckId, data.correct_category_id)
@@ -100,14 +116,16 @@ cardsRoutes.post('/:id/cards/bulk-create', AuthMiddleware, AdminOnly, zValidator
       clue_type: data.clue_type === 'none' && data.clue_content ? 'text' : data.clue_type,
     })
     const id = generateId()
+    const flipPrinciple = await resolveFlipPrinciple(c.env, data.correct_category_id, data.flip_principle)
 
     await c.env.DB.prepare(
-      `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, statement_video_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, statement_video_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, flip_principle, flip_explanation, audience, challenge_type, sort_order, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
     ).bind(
       id, deckId, data.statement_text || '', data.statement_image_url || null, data.statement_video_url || null,
       data.correct_category_id, data.friction_explanation || null, clue_variant,
-      clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
+      clue_payload, clue_type, clue_content, data.difficulty, flipPrinciple,
+      data.flip_explanation || null, data.audience || 'both', data.challenge_type || 'auto', sortOrder, now()
     ).run()
 
     await linkAnswerToDeck(c.env, deckId, data.correct_category_id)
@@ -138,6 +156,10 @@ cardsRoutes.patch('/:id/cards/:cardId', AuthMiddleware, AdminOnly, zValidator('j
     'correct_category_id',
     'friction_explanation',
     'difficulty',
+    'flip_principle',
+    'flip_explanation',
+    'audience',
+    'challenge_type',
   ]
 
   const updates: string[] = []
@@ -183,7 +205,16 @@ cardsRoutes.patch('/:id/cards/:cardId', AuthMiddleware, AdminOnly, zValidator('j
   }
 
   const categoryId = data.correct_category_id ?? existing.correct_category_id
-  if (categoryId) await linkAnswerToDeck(c.env, deckId, categoryId)
+  if (categoryId) {
+    await linkAnswerToDeck(c.env, deckId, categoryId)
+    // Keep the FLIP answer key in step with the pattern when the editor did not
+    // choose a principle by hand.
+    if (!data.flip_principle && existing.flip_principle == null) {
+      const derived = await resolveFlipPrinciple(c.env, categoryId, null)
+      await c.env.DB.prepare('UPDATE statement_cards SET flip_principle = ? WHERE id = ? AND flip_principle IS NULL')
+        .bind(derived, cardId).run()
+    }
+  }
 
   const card = await c.env.DB.prepare('SELECT * FROM statement_cards WHERE id = ?').bind(cardId).first()
   return c.json(card)
@@ -262,6 +293,7 @@ cardsRoutes.post('/:id/cards/pending/:pendingId/convert', AuthMiddleware, AdminO
 
   const { clue_variant, clue_payload, clue_type, clue_content } = computeClueFields(data)
   const id = generateId()
+  const flipPrinciple = await resolveFlipPrinciple(c.env, data.correct_category_id, data.flip_principle)
 
   const nextRow = await c.env.DB.prepare(
     'SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM statement_cards WHERE deck_id = ?'
@@ -269,12 +301,13 @@ cardsRoutes.post('/:id/cards/pending/:pendingId/convert', AuthMiddleware, AdminO
   const sortOrder = nextRow?.next_order || 1
 
   await c.env.DB.prepare(
-    `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, is_active, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+    `INSERT INTO statement_cards (id, deck_id, statement_text, statement_image_url, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, flip_principle, flip_explanation, audience, challenge_type, sort_order, is_active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
   ).bind(
     id, deckId, data.statement_text || '', pending.statement_image_url,
     data.correct_category_id, data.friction_explanation || null, clue_variant,
-    clue_payload, clue_type, clue_content, data.difficulty, sortOrder, now()
+    clue_payload, clue_type, clue_content, data.difficulty, flipPrinciple,
+    data.flip_explanation || null, data.audience || 'both', data.challenge_type || 'auto', sortOrder, now()
   ).run()
 
   await linkAnswerToDeck(c.env, deckId, data.correct_category_id)
@@ -308,8 +341,8 @@ cardsRoutes.post('/:id/cards/bulk-import', AuthMiddleware, AdminOnly, async (c) 
 
   let imported = 0
   const stmt = c.env.DB.prepare(
-    `INSERT INTO statement_cards (id, deck_id, statement_text, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, sort_order, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO statement_cards (id, deck_id, statement_text, correct_category_id, friction_explanation, clue_variant, clue_payload, clue_type, clue_content, difficulty, flip_principle, flip_explanation, audience, challenge_type, sort_order, is_active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
   )
 
   for (let i = 1; i < lines.length; i++) {
@@ -334,12 +367,22 @@ cardsRoutes.post('/:id/cards/bulk-import', AuthMiddleware, AdminOnly, async (c) 
       cluePayload = clueContent
     }
 
+    const audience = ['both', 'solo', 'group'].includes((row.audience || '').toLowerCase())
+      ? row.audience.toLowerCase()
+      : 'both'
+    const challengeType = ['auto', 'map', 'flip'].includes((row.challenge_type || '').toLowerCase())
+      ? row.challenge_type.toLowerCase()
+      : 'auto'
+    const flipPrinciple = await resolveFlipPrinciple(c.env, row.correct_category_id, row.flip_principle)
+
     await stmt.bind(
       generateId(), deckId, row.statement_text, row.correct_category_id,
       row.friction_explanation || null,
       clueVariant, cluePayload,
       clueType, clueContent,
       row.difficulty || 'medium',
+      flipPrinciple, row.flip_explanation || null,
+      audience, challengeType,
       i, now()
     ).run()
     if (row.correct_category_id) await linkAnswerToDeck(c.env, deckId, row.correct_category_id)

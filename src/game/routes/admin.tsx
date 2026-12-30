@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, Trash2, Pencil, Loader2, Image, Type, X, Upload, Check
 import * as api from "../lib/api";
 import { useAuth } from "../state/auth-store";
 import type { ApiCategory, ApiDeck, ApiStatementCard, ApiPendingCard, ApiGeneratedCard, ApiUser } from "../lib/types";
+import { FLIP_PRINCIPLES, flipPrincipleForCategory } from "../lib/facts";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -175,6 +176,8 @@ function Admin() {
       clue_type: 'none',
       clue_content: '',
       difficulty: 'medium',
+      audience: 'both',
+      challenge_type: 'auto',
     })
   }
 
@@ -410,7 +413,7 @@ function Admin() {
                     onChange={handleBulkImageUpload}
                   />
                   <button
-                    onClick={() => setEditingCard({ statement_text: '', statement_image_url: '', correct_category_id: categories[0]?.id, clue_variant: 'none', clue_type: 'none', clue_content: '', difficulty: 'medium' })}
+                    onClick={() => setEditingCard({ statement_text: '', statement_image_url: '', correct_category_id: categories[0]?.id, clue_variant: 'none', clue_type: 'none', clue_content: '', difficulty: 'medium', audience: 'both', challenge_type: 'auto' })}
                     className="inline-flex items-center gap-1.5 rounded-full bg-primary-gradient px-3 py-2 text-xs font-bold text-primary-foreground sm:px-4 sm:text-sm"
                   >
                     <Plus className="h-4 w-4" /> New card
@@ -503,6 +506,12 @@ function Admin() {
                               <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                                 {c.clue_type === 'text' ? 'Text clue' : c.clue_type === 'image' ? 'Image clue' : 'No clue'}
                               </span>
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                                {c.audience === 'solo' ? 'Solo only' : c.audience === 'group' ? 'Group only' : 'Solo + group'}
+                              </span>
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                                {c.challenge_type === 'map' ? 'MAP only' : c.challenge_type === 'flip' ? 'FLIP only' : 'MAP + FLIP'}
+                              </span>
                             </div>
                           </div>
                         );
@@ -554,6 +563,10 @@ function Admin() {
                                       Unassigned
                                     </span>
                                   )}
+                                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                                    FLIP {c.flip_principle || '-'} · {c.audience === 'solo' ? 'Solo only' : c.audience === 'group' ? 'Group only' : 'Solo + group'}
+                                    {c.challenge_type === 'map' ? ' · MAP only' : c.challenge_type === 'flip' ? ' · FLIP only' : ''}
+                                  </div>
                                 </td>
                                 <td className="p-3 text-xs uppercase tracking-widest text-muted-foreground">
                                   {c.clue_type === 'text' ? 'Text' : c.clue_type === 'image' ? 'Image' : c.clue_variant}
@@ -731,6 +744,14 @@ function CardEditorModal({
   const [friction, setFriction] = useState(card.friction_explanation || "");
   const [clueType, setClueType] = useState<"none" | "text" | "image" | "video">(card.clue_type || "none");
   const [clueContent, setClueContent] = useState(card.clue_content || "");
+  const [audience, setAudience] = useState<"both" | "solo" | "group">(card.audience || "both");
+  const [challengeType, setChallengeType] = useState<"auto" | "map" | "flip">(card.challenge_type || "auto");
+  const [flipPrinciple, setFlipPrinciple] = useState<string>(() => {
+    if (card.flip_principle) return card.flip_principle;
+    const cat = categories.find((c) => c.id === (card.correct_category_id || categories[0]?.id));
+    return flipPrincipleForCategory(cat?.short_code, cat?.name);
+  });
+  const [flipExplanation, setFlipExplanation] = useState(card.flip_explanation || "");
   const [clueUploading, setClueUploading] = useState(false);
   const [statementUploading, setStatementUploading] = useState<"" | "image" | "video">("");
   const [saving, setSaving] = useState(false);
@@ -870,6 +891,10 @@ function CardEditorModal({
         difficulty,
         clue_type: clueType,
         clue_content: clueContent,
+        flip_principle: flipPrinciple as any,
+        flip_explanation: flipExplanation,
+        audience,
+        challenge_type: challengeType,
       });
     } catch (err: any) {
       setError(err?.message || "Could not save the card. Please try again.");
@@ -989,13 +1014,90 @@ function CardEditorModal({
         <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Correct answer (category)</label>
         <select
           value={correctCategoryId}
-          onChange={(e) => setCorrectCategoryId(e.target.value)}
+          onChange={(e) => {
+            setCorrectCategoryId(e.target.value);
+            const cat = categories.find((c) => c.id === e.target.value);
+            if (cat) setFlipPrinciple(flipPrincipleForCategory(cat.short_code, cat.name));
+          }}
           className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>{c.short_code ? `${c.short_code} · ` : ""}{c.name}</option>
           ))}
         </select>
+
+        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Who can see this question</label>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {([
+            { value: "both", label: "Everyone" },
+            { value: "solo", label: "Solo only" },
+            { value: "group", label: "Group only" },
+          ] as const).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setAudience(opt.value)}
+              className={`rounded-xl border py-2 text-xs font-semibold transition ${
+                audience === opt.value
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Solo questions never appear in group games, so solo answers cannot spoil a group game.
+        </p>
+
+        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Round type</label>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {([
+            { value: "auto", label: "MAP + FLIP" },
+            { value: "map", label: "MAP only" },
+            { value: "flip", label: "FLIP only" },
+          ] as const).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setChallengeType(opt.value)}
+              className={`rounded-xl border py-2 text-xs font-semibold transition ${
+                challengeType === opt.value
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          MAP + FLIP alternates the challenge each round (MAP, FLIP, MAP…).
+        </p>
+
+        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">FLIP answer (Facts Today principle)</label>
+        <select
+          value={flipPrinciple}
+          onChange={(e) => setFlipPrinciple(e.target.value)}
+          className="mt-1 w-full rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
+        >
+          {FLIP_PRINCIPLES.map((p) => (
+            <option key={p.code} value={p.code}>{p.code} · {p.name}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          {FLIP_PRINCIPLES.find((p) => p.code === flipPrinciple)?.meaning}
+        </p>
+
+        <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">FLIP explanation</label>
+        <textarea
+          value={flipExplanation}
+          onChange={(e) => setFlipExplanation(e.target.value)}
+          rows={2}
+          placeholder="Shown on the reveal screen in FLIP rounds"
+          className="mt-1 w-full resize-none rounded-2xl border bg-background/50 p-3 outline-none focus:border-primary"
+        />
 
         <label className="mt-5 block text-xs uppercase tracking-widest text-muted-foreground">Difficulty</label>
         <div className="mt-1 flex gap-2">
@@ -1174,6 +1276,7 @@ function GenerateModal({
   const [count, setCount] = useState(5)
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard' | 'mixed'>('medium')
   const [topic, setTopic] = useState('')
+  const [audience, setAudience] = useState<'both' | 'solo' | 'group'>('both')
   const [picked, setPicked] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -1191,6 +1294,7 @@ function GenerateModal({
         difficulty,
         category_ids: picked.length ? picked : undefined,
         topic: topic.trim() || undefined,
+        audience,
       })
       setDrafts(res.map((d) => ({ ...d, keep: true })))
     } catch (e: any) {
@@ -1213,6 +1317,10 @@ function GenerateModal({
           friction_explanation: d.friction_explanation,
           clue_content: d.clue_content,
           difficulty: d.difficulty,
+          flip_principle: d.flip_principle,
+          flip_explanation: d.flip_explanation,
+          audience: d.audience || audience,
+          challenge_type: d.challenge_type || 'auto',
         }))
       )
       onCreated(created)
@@ -1280,6 +1388,32 @@ function GenerateModal({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <label className="text-xs uppercase tracking-widest text-muted-foreground">Questions for</label>
+            <div className="mt-1 flex gap-2">
+              {([
+                { value: 'both', label: 'Everyone' },
+                { value: 'solo', label: 'Solo only' },
+                { value: 'group', label: 'Group only' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setAudience(opt.value)}
+                  className={`flex-1 rounded-xl border py-2 text-xs font-semibold transition ${
+                    audience === opt.value
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Solo questions stay out of group games so solo play cannot spoil a group game.
+            </p>
           </div>
 
           <div>
@@ -1357,7 +1491,13 @@ function GenerateModal({
                       <div className="grid gap-2 sm:grid-cols-2">
                         <select
                           value={d.correct_category_id}
-                          onChange={(e) => updateDraft(i, { correct_category_id: e.target.value })}
+                          onChange={(e) => {
+                            const cat = categories.find((c) => c.id === e.target.value);
+                            updateDraft(i, {
+                              correct_category_id: e.target.value,
+                              flip_principle: flipPrincipleForCategory(cat?.short_code, cat?.name),
+                            });
+                          }}
                           className="rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
                         >
                           {categories.map((cat) => (
@@ -1373,7 +1513,34 @@ function GenerateModal({
                             <option key={lvl} value={lvl}>{lvl}</option>
                           ))}
                         </select>
+                        <select
+                          value={d.flip_principle || flipPrincipleForCategory(categories.find((c) => c.id === d.correct_category_id)?.short_code, categories.find((c) => c.id === d.correct_category_id)?.name)}
+                          onChange={(e) => updateDraft(i, { flip_principle: e.target.value })}
+                          aria-label="FLIP answer"
+                          className="rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
+                        >
+                          {FLIP_PRINCIPLES.map((p) => (
+                            <option key={p.code} value={p.code}>FLIP {p.code} · {p.name}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={d.audience || audience}
+                          onChange={(e) => updateDraft(i, { audience: e.target.value as AiDraft['audience'] })}
+                          aria-label="Questions for"
+                          className="rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
+                        >
+                          <option value="both">Solo + group</option>
+                          <option value="solo">Solo only</option>
+                          <option value="group">Group only</option>
+                        </select>
                       </div>
+                      <textarea
+                        value={d.flip_explanation || ''}
+                        onChange={(e) => updateDraft(i, { flip_explanation: e.target.value })}
+                        rows={2}
+                        placeholder="Why the Facts Today principle flips it (FLIP rounds)"
+                        className="w-full resize-none rounded-xl border bg-background/50 p-2 text-xs outline-none focus:border-primary"
+                      />
                       <input
                         value={d.clue_content}
                         onChange={(e) => updateDraft(i, { clue_content: e.target.value })}

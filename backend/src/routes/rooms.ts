@@ -100,15 +100,17 @@ roomsRoutes.post('/:code/join', AuthMiddleware, async (c) => {
     'SELECT * FROM room_players WHERE room_id = ? AND user_id = ? AND left_at IS NULL'
   ).bind(roomId, user.user_id).first()
 
-  if (!existingPlayer) {
-    // A table seats up to 6 players. Rejoining players skip this check.
-    const seated = await c.env.DB.prepare(
-      'SELECT COUNT(*) AS n FROM room_players WHERE room_id = ? AND left_at IS NULL'
-    ).bind(roomId).first<{ n: number }>()
-    if ((seated?.n ?? 0) >= 6) {
-      return c.json({ error: 'This room is full. A table holds up to 6 players.', code: 'ROOM_FULL' }, 409)
-    }
+  // A game that has started lets a new player in only when the host admits
+  // them. The ticket marks the request as pending; the host sees it in the
+  // room and chooses Admit or Reject. Seated players reconnect directly.
+  if (status === 'in_progress' && !existingPlayer) {
+    const ticketId = generateId()
+    const ticketData = JSON.stringify({ room_id: roomId, user_id: user.user_id, pending: true })
+    await storePut(c.env.DB, `ticket:${ticketId}`, ticketData, 60)
+    return c.json({ room_id: roomId, ticket: ticketId, pending: true })
+  }
 
+  if (!existingPlayer) {
     const prior = await c.env.DB.prepare(
       'SELECT * FROM room_players WHERE room_id = ? AND user_id = ?'
     ).bind(roomId, user.user_id).first()
@@ -127,7 +129,7 @@ roomsRoutes.post('/:code/join', AuthMiddleware, async (c) => {
   const ticketData = JSON.stringify({ room_id: roomId, user_id: user.user_id })
   await storePut(c.env.DB, `ticket:${ticketId}`, ticketData, 60)
 
-  return c.json({ room_id: roomId, ticket: ticketId })
+  return c.json({ room_id: roomId, ticket: ticketId, pending: false })
 })
 
 roomsRoutes.get('/:id/history', AuthMiddleware, async (c) => {

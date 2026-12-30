@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { generateCardsSchema } from '../lib/validation'
 import { AdminOnly } from '../middleware/admin-only'
 import { AuthMiddleware } from '../middleware/auth'
+import { flipPrincipleForCategory } from '../lib/facts'
 import type { Env } from '../index'
 
 /**
@@ -29,6 +30,10 @@ type Draft = {
   friction_explanation: string
   clue_content: string
   difficulty: 'easy' | 'medium' | 'hard'
+  flip_principle: string
+  flip_explanation: string
+  audience: 'both' | 'solo' | 'group'
+  challenge_type: 'auto' | 'map' | 'flip'
 }
 
 const MODELS = [
@@ -50,6 +55,7 @@ const RESPONSE_SCHEMA = {
             correct_category_id: { type: 'string' },
             difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] },
             friction_explanation: { type: 'string' },
+            flip_explanation: { type: 'string' },
             clue: { type: 'string' },
           },
           required: [
@@ -57,6 +63,7 @@ const RESPONSE_SCHEMA = {
             'correct_category_id',
             'difficulty',
             'friction_explanation',
+            'flip_explanation',
             'clue',
           ],
         },
@@ -102,6 +109,7 @@ Writing rules:
 ${topic ? `- Topic to draw from: ${topic}` : '- Draw from everyday life: work, family, money, health, news, friendship, school.'}
 
 friction_explanation: 2 sentences, under 45 words. Point at the move: who is asked to accept what, and what it costs them. Plain words. Do not name the pattern.
+flip_explanation: 1 or 2 sentences, under 45 words. Explain how the matching Facts Today principle (F1 Act for Yourself, F2 Relax the Rules, F3 Observe Deeply, F4 Play It Fair, F5 Examine the Proof) flips or corrects the statement. Name the principle.
 clue: a hint a Seer can read out. 3 to 8 words. Do not give the answer.
 
 Depth to aim for, from a different set of patterns:
@@ -110,7 +118,7 @@ friction: "Loyalty to the man is used to close the question of how he works. The
 clue: "Who earned the right to be right?"
 
 Return a JSON object with a "cards" array of exactly ${count} objects. No text before or after it.
-{"cards":[{"statement_text":"...","correct_category_id":"...","difficulty":"...","friction_explanation":"...","clue":"..."}]}`
+{"cards":[{"statement_text":"...","correct_category_id":"...","difficulty":"...","friction_explanation":"...","flip_explanation":"...","clue":"..."}]}`
 }
 
 function extractRows(text: string): any[] | null {
@@ -163,7 +171,7 @@ generateRoutes.post(
   '/generate-cards',
   zValidator('json', generateCardsSchema),
   async (c) => {
-    const { deck_id, count, difficulty, category_ids, topic } = c.req.valid('json')
+    const { deck_id, count, difficulty, category_ids, topic, audience } = c.req.valid('json')
 
     const ai = c.env.AI
     if (!ai) {
@@ -273,12 +281,17 @@ generateRoutes.post(
       const level = ['easy', 'medium', 'hard'].includes(row?.difficulty)
         ? (row.difficulty as Draft['difficulty'])
         : fallback
+      const cat = categories.find((x) => x.id === correct)
       drafts.push({
         statement_text: statement,
         correct_category_id: correct,
         friction_explanation: clean(row?.friction_explanation, 480),
         clue_content: clean(row?.clue, 200),
         difficulty: level,
+        flip_principle: flipPrincipleForCategory(cat?.short_code, cat?.name),
+        flip_explanation: clean(row?.flip_explanation, 480),
+        audience: audience || 'both',
+        challenge_type: 'auto',
       })
       if (drafts.length === count) break
     }

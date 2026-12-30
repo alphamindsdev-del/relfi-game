@@ -117,6 +117,10 @@ function AdminPanel({
       difficulty: (card.difficulty || "medium") as ApiStatementCard["difficulty"],
       ...(card.statement_image_url ? { statement_image_url: card.statement_image_url } : {}),
       ...(card.statement_video_url ? { statement_video_url: card.statement_video_url } : {}),
+      ...(card.flip_principle ? { flip_principle: card.flip_principle } : {}),
+      ...(card.flip_explanation != null ? { flip_explanation: card.flip_explanation } : {}),
+      ...(card.audience ? { audience: card.audience } : {}),
+      ...(card.challenge_type ? { challenge_type: card.challenge_type } : {}),
     };
 
     try {
@@ -257,6 +261,12 @@ function AdminPanel({
                                   </span>
                                   <span className="text-muted-foreground">{card.clue_type === "none" ? "no clue" : `${card.clue_type} clue`}</span>
                                   <span className="text-muted-foreground">{card.difficulty}</span>
+                                  <span className="text-muted-foreground">
+                                    {card.audience === "solo" ? "solo only" : card.audience === "group" ? "group only" : "solo + group"}
+                                  </span>
+                                  {card.challenge_type && card.challenge_type !== "auto" && (
+                                    <span className="text-muted-foreground">{card.challenge_type.toUpperCase()} only</span>
+                                  )}
                                 </div>
                               </div>
                               <div className="flex shrink-0 gap-1">

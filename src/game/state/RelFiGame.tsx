@@ -5,6 +5,7 @@ import { BookOpen, X } from "lucide-react";
 
 import { SoundToggle } from "../components/SoundToggle";
 import { VoiceHeaderControl } from "../components/VoiceRoom";
+import { JoinRequests } from "../components/JoinRequests";
 import { Background } from "../components/Background";
 import { AdminTools } from "../components/AdminTools";
 import { Avatar } from "../components/Avatar";
@@ -79,6 +80,7 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
   const roomId = useGame((s) => s.roomId);
   const gameMode = useGame((s) => s.mode);
   const botCount = useGame((s) => s.botCount);
+  const joinPending = useGame((s) => s.joinPending);
   const user = useAuth((s) => s.user);
   const loadSession = useAuth((s) => s.loadSession);
   const initialized = useAuth((s) => s.initialized);
@@ -121,7 +123,8 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
     !!roomId &&
     gameMode !== "solo" &&
     gameMode !== "" &&
-    botCount === 0;
+    botCount === 0 &&
+    !joinPending;
   const voiceRoomKey = voiceAvailable ? roomCode : "";
   useEffect(() => {
     const voice = useVoiceRoom.getState();
@@ -317,6 +320,8 @@ export function RelFiGame({ mode = "standalone", containerMode = "fullscreen" }:
           </div>
         </div>
       </header>
+
+      <JoinRequests />
 
       <AnimatePresence mode="wait">
         <motion.div

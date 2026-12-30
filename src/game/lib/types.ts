@@ -41,9 +41,23 @@ export type ApiStatementCard = {
   clue_type: 'none' | 'text' | 'image' | 'video'
   clue_content?: string
   difficulty: 'easy' | 'medium' | 'hard'
+  flip_principle?: string | null
+  flip_explanation?: string | null
+  audience?: 'both' | 'solo' | 'group'
+  challenge_type?: 'auto' | 'map' | 'flip'
   sort_order: number
   created_at: number
 }
+
+export type ChallengeType = 'map' | 'flip'
+
+export type FlipOption = {
+  code: string
+  name: string
+  meaning: string
+}
+
+export type StatementAudience = 'both' | 'solo' | 'group'
 
 export type ApiLeaderboardEntry = {
   id: string
@@ -71,6 +85,10 @@ export type ApiGeneratedCard = {
   friction_explanation: string
   clue_content: string
   difficulty: 'easy' | 'medium' | 'hard'
+  flip_principle?: string
+  flip_explanation?: string
+  audience?: StatementAudience
+  challenge_type?: 'auto' | 'map' | 'flip'
 }
 
 export type ApiPendingCard = {
@@ -177,17 +195,21 @@ export type WsServerEvent =
   | { type: 'player:connection'; userId: string; status: 'connected' | 'reconnecting' }
   | { type: 'player:ready_state'; userId: string; ready: boolean }
   | { type: 'round:role_assigned'; role: Role }
-  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; statementVideoUrl?: string; categoryOptions: ApiCategory[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, Role> }
+  | { type: 'round:started'; roundNumber: number; statementText: string; statementImageUrl?: string; statementVideoUrl?: string; categoryOptions: ApiCategory[]; timerSeconds: number; timerEnd?: number; maxRounds?: number; roles?: Record<string, Role>; challengeType?: ChallengeType; flipOptions?: FlipOption[] }
   | { type: 'seer:clue'; clueVariant: string; cluePayload?: string; clueType?: string; clueContent?: string }
   | { type: 'round:timer_tick'; secondsRemaining: number }
   | { type: 'player:locked'; userId: string }
   | { type: 'seer:pick_revealed'; userId: string; pick: string }
-  | { type: 'round:reveal'; correctCategoryId: string; perPlayerAnswers: RoundPlayerAnswer[]; frictionExplanation?: string; tokensAwarded: Record<string, number> }
+  | { type: 'round:reveal'; correctCategoryId: string; perPlayerAnswers: RoundPlayerAnswer[]; frictionExplanation?: string; tokensAwarded: Record<string, number>; challengeType?: ChallengeType; correctFlip?: string; correctFlipName?: string; flipExplanation?: string }
   | { type: 'leaderboard:update'; standings: LeaderboardEntry[] }
   | { type: 'game:ended'; finalStandings: LeaderboardEntry[] }
   | { type: 'lobby:countdown'; seconds: number }
   | { type: 'host:changed'; hostUserId: string }
   | { type: 'phase:changed'; phase: string; timerEnd?: number }
+  | { type: 'join:request'; userId: string; displayName: string; avatarUrl?: string }
+  | { type: 'join:resolved'; userId: string }
+  | { type: 'join:pending' }
+  | { type: 'join:rejected'; message?: string }
   | { type: 'error'; code: string; message: string }
 
 export type WsClientEvent =
@@ -198,6 +220,7 @@ export type WsClientEvent =
   | { type: 'host:advance_round' }
   | { type: 'host:force_reveal' }
   | { type: 'host:end_game' }
+  | { type: 'host:respond_join'; userId: string; admit: boolean }
   | { type: 'host:add_bot' }
   | { type: 'player:lock_answer'; category_id: string; decision?: 'follow' | 'solo'; trusted_seer_id?: string }
 
@@ -217,6 +240,13 @@ export type LeaderboardEntry = {
   displayName: string
   tokens: number
   role?: Role
+}
+
+/** A player who asked to join a game that is already running. */
+export type JoinRequest = {
+  userId: string
+  displayName: string
+  avatarUrl?: string
 }
 
 export type WsPlayer = {

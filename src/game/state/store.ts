@@ -4,7 +4,8 @@ import * as api from '../lib/api'
 import { apiCategoryToCategory } from '../lib/types'
 import { useAuth } from './auth-store'
 import { DEFAULT_TRACK_ID, getTrack, setTrack as applyMusicTrack } from '../audio/music'
-import type { Category, StatementCard, Player, PlayerRound, Phase, Role, WsPlayer, WsServerEvent } from '../lib/types'
+import { FLIP_PRINCIPLES } from '../lib/facts'
+import type { Category, StatementCard, Player, PlayerRound, Phase, Role, WsPlayer, WsServerEvent, JoinRequest, ChallengeType, FlipOption } from '../lib/types'
 
 type Store = {
   phase: Phase
@@ -42,13 +43,30 @@ type Store = {
   botFill: number
   /** Bots used by this game, so Play again restores the same table. */
   botCount: number
+  /** People waiting for the host to admit them to a running game. */
+  joinRequests: JoinRequest[]
+  /** True while this player waits in the lobby for the host to admit them. */
+  joinPending: boolean
+  /** Set when the host rejects a request to join a running game. */
+  joinRejected: string | null
+  /** Most rounds a room can play (cards repeat past the deck size). */
+  roundsCap: number
+  /** How many active cards this room can draw from. */
+  cardCount: number
+  /** MAP or FLIP for the round on screen. */
+  challengeType: ChallengeType
+  /** Facts Today answer options for FLIP rounds. */
+  flipOptions: FlipOption[]
+  /** Host picks made on the landing screen, sent once the room socket is up. */
+  desiredTimerSeconds: number | null
+  desiredMaxRounds: number | null
 
   setPhase: (p: Phase) => void
   toggleSound: () => void
   toggleMusic: () => void
   selectMusicTrack: (id: string) => void
   playAgain: () => Promise<void>
-  connect: (roomId: string, ticket: string, roomCode?: string) => void
+  connect: (roomId: string, ticket: string, roomCode?: string, pending?: boolean) => void
   disconnect: () => void
   tryReconnect: () => Promise<boolean>
   createAndHost: (deckId: string, mode: string, bots?: number) => Promise<void>
@@ -63,6 +81,7 @@ type Store = {
   hostAdvanceRound: () => void
   hostForceReveal: () => void
   hostEndGame: () => void
+  hostRespondJoin: (userId: string, admit: boolean) => void
   playerReady: () => void
   setBotFill: (n: number) => void
   resetGame: () => void
@@ -108,6 +127,15 @@ export const useGame = create<Store>((set, get) => ({
   error: null,
   botFill: 0,
   botCount: 0,
+  joinRequests: [],
+  joinPending: false,
+  joinRejected: null,
+  roundsCap: 0,
+  cardCount: 0,
+  challengeType: 'map',
+  flipOptions: [...FLIP_PRINCIPLES],
+  desiredTimerSeconds: null,
+  desiredMaxRounds: null,
 
   setPhase: (p) => set({ phase: p }),
   toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
@@ -128,7 +156,7 @@ export const useGame = create<Store>((set, get) => ({
     get().resetGame()
   },
 
-  connect: (roomId, ticket, roomCode?) => {
+  connect: (roomId, ticket, roomCode?, pending = false) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('relfi_room_id', roomId)
       localStorage.setItem('relfi_ticket', ticket)
@@ -136,7 +164,7 @@ export const useGame = create<Store>((set, get) => ({
       const user = useAuth.getState().user
       if (user) localStorage.setItem('relfi_you_id', user.id)
     }
-    set({ roomId, connected: false, error: null })
+    set({ roomId, connected: false, error: null, joinPending: pending, joinRejected: null })
     relfiSocket.setReconnectHandler(async (code) => {
       const { ticket } = await api.joinRoom(code)
       localStorage.setItem('relfi_ticket', ticket)
@@ -153,7 +181,7 @@ export const useGame = create<Store>((set, get) => ({
       localStorage.removeItem('relfi_you_id')
     }
     relfiSocket.disconnect()
-    set({ connected: false, players: [], round: {}, phase: 'landing', roomCode: '', roomId: '', hostUserId: '' })
+    set({ connected: false, players: [], round: {}, phase: 'landing', roomCode: '', roomId: '', hostUserId: '', joinRequests: [], joinPending: false })
   },
 
   tryReconnect: async () => {
@@ -168,8 +196,8 @@ export const useGame = create<Store>((set, get) => ({
 
     try {
       if (roomCode && roomCode.length > 0) {
-        const { room_id, ticket } = await api.joinRoom(roomCode)
-        get().connect(room_id, ticket, roomCode)
+        const { room_id, ticket, pending } = await api.joinRoom(roomCode)
+        get().connect(room_id, ticket, roomCode, !!pending)
         return true
       }
       if (oldTicket && oldTicket.length > 0) {
@@ -199,29 +227,30 @@ export const useGame = create<Store>((set, get) => ({
       localStorage.setItem('relfi_you_id', youId)
       localStorage.setItem('relfi_host_user_id', youId)
     }
-    set({ roomCode: room_code, roomId: room_id, hostUserId: youId, deckId, mode: mode as any, phase: 'lobby', youId, botFill: bots, botCount: bots })
-    const timer = get().timerSeconds
-    const rounds = get().maxRounds
+    const { timerSeconds: timer, maxRounds: rounds } = get()
+    set({
+      roomCode: room_code, roomId: room_id, hostUserId: youId, deckId, mode: mode as any,
+      phase: 'lobby', youId, botFill: bots, botCount: bots,
+      joinRequests: [], joinPending: false, joinRejected: null,
+      desiredTimerSeconds: timer, desiredMaxRounds: rounds,
+    })
     get().connect(room_id, ticket, room_code)
-    if (timer !== 45) {
-      setTimeout(() => relfiSocket.send({ type: 'host:set_timer', seconds: timer }), 2000)
-    }
-    if (rounds > 0) {
-      setTimeout(() => relfiSocket.send({ type: 'host:set_max_rounds', rounds }), 2000)
-    }
   },
 
   joinByCode: async (code) => {
     const upper = code.toUpperCase()
     const room = await api.getRoom(upper)
-    const { room_id, ticket } = await api.joinRoom(upper)
+    const { room_id, ticket, pending } = await api.joinRoom(upper)
     const user = useAuth.getState().user
     const youId = user?.id || ''
     if (typeof window !== 'undefined') {
       localStorage.setItem('relfi_you_id', youId)
     }
-    set({ roomCode: upper, roomId: room_id, mode: room.mode as any, phase: 'lobby', youId })
-    get().connect(room_id, ticket, upper)
+    set({
+      roomCode: upper, roomId: room_id, mode: room.mode as any, phase: 'lobby', youId,
+      joinRequests: [], joinPending: !!pending, joinRejected: null,
+    })
+    get().connect(room_id, ticket, upper, !!pending)
   },
 
   startLocalGame: () => set({ phase: 'lobby' }),
@@ -244,6 +273,7 @@ export const useGame = create<Store>((set, get) => ({
   hostAdvanceRound: () => relfiSocket.send({ type: 'host:advance_round' }),
   hostForceReveal: () => relfiSocket.send({ type: 'host:force_reveal' }),
   hostEndGame: () => relfiSocket.send({ type: 'host:end_game' }),
+  hostRespondJoin: (userId, admit) => relfiSocket.send({ type: 'host:respond_join', userId, admit }),
 
   playerReady: () => relfiSocket.send({ type: 'player:ready' }),
   setBotFill: (n) => set({ botFill: n }),
@@ -261,6 +291,9 @@ export const useGame = create<Store>((set, get) => ({
       players: [], round: {}, categories: [], youRole: null, clue: null,
       roundIndex: 0, standings: [], finalStandings: [], seerPicks: {}, error: null,
       statementText: '', statementImageUrl: '', statementVideoUrl: '', maxRounds: 5, botFill: 0, botCount: 0,
+      joinRequests: [], joinPending: false, joinRejected: null, roundsCap: 0, cardCount: 0,
+      challengeType: 'map', flipOptions: [...FLIP_PRINCIPLES],
+      desiredTimerSeconds: null, desiredMaxRounds: null,
     })
   },
 
@@ -303,6 +336,13 @@ export const useGame = create<Store>((set, get) => ({
           timerSeconds: s.timerSeconds || 45,
           timerEnd: s.timerEnd || 0,
           maxRounds: s.maxRounds || 0,
+          roundsCap: s.roundsCap || get().roundsCap,
+          cardCount: s.cardCount || 0,
+          challengeType: s.challengeType === 'flip' ? 'flip' : 'map',
+          flipOptions: s.flipOptions || [...FLIP_PRINCIPLES],
+          joinRequests: s.joinRequests || [],
+          joinPending: false,
+          joinRejected: null,
           seerPicks: s.players?.reduce((acc: Record<string, string>, p: any) => {
             if (p.role === 'seer' && p.pick) acc[p.userId] = p.pick
             return acc
@@ -358,7 +398,8 @@ export const useGame = create<Store>((set, get) => ({
           round[p.id] = { playerId: p.id, role, locked: !!l, pick: l?.pick, awarded: 0 }
         })
         const serverYouRole = roles[get().youId]
-        set({ phase: 'statement', cardId: undefined, statementText: event.statementText, statementImageUrl: event.statementImageUrl || '', statementVideoUrl: event.statementVideoUrl || '', roundIndex: event.roundNumber - 1, categories: cats, timerSeconds: event.timerSeconds, timerEnd: event.timerEnd || 0, maxRounds: event.maxRounds || get().maxRounds, round, clue: null, frictionExplanation: '', revealData: null, seerPicks, lobbyCountdown: 0, youRole: serverYouRole || get().youRole })
+        const challengeType: ChallengeType = event.challengeType === 'flip' ? 'flip' : 'map'
+        set({ phase: 'statement', cardId: undefined, statementText: event.statementText, statementImageUrl: event.statementImageUrl || '', statementVideoUrl: event.statementVideoUrl || '', roundIndex: event.roundNumber - 1, categories: cats, timerSeconds: event.timerSeconds, timerEnd: event.timerEnd || 0, maxRounds: event.maxRounds || get().maxRounds, round, clue: null, frictionExplanation: '', revealData: null, seerPicks, lobbyCountdown: 0, challengeType, flipOptions: event.flipOptions || [...FLIP_PRINCIPLES], youRole: serverYouRole || get().youRole })
         break
       }
 
@@ -478,6 +519,40 @@ export const useGame = create<Store>((set, get) => ({
         set({ hostUserId: event.hostUserId })
         if (typeof window !== 'undefined') localStorage.setItem('relfi_host_user_id', event.hostUserId)
         break
+
+      case 'join:pending':
+        set({ joinPending: true })
+        break
+
+      case 'join:request':
+        set((s) => ({
+          joinRequests: s.joinRequests.some((r) => r.userId === event.userId)
+            ? s.joinRequests
+            : [...s.joinRequests, { userId: event.userId, displayName: event.displayName, avatarUrl: event.avatarUrl }],
+        }))
+        break
+
+      case 'join:resolved':
+        set((s) => ({ joinRequests: s.joinRequests.filter((r) => r.userId !== event.userId) }))
+        break
+
+      case 'join:rejected': {
+        relfiSocket.disconnect()
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('relfi_room_id')
+          localStorage.removeItem('relfi_ticket')
+          localStorage.removeItem('relfi_room_code')
+          localStorage.removeItem('relfi_you_id')
+        }
+        set({
+          joinPending: false,
+          joinRejected: event.message || 'The host did not let you into the room.',
+          connected: false,
+          players: [],
+          joinRequests: [],
+        })
+        break
+      }
 
       case 'phase:changed': {
         const mapped = mapPhase(event.phase)

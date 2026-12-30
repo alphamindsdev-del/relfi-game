@@ -37,6 +37,8 @@ export function Statement() {
   const youRole = useGame((s) => s.youRole);
   const mode = useGame((s) => s.mode);
   const maxRounds = useGame((s) => s.maxRounds);
+  const challengeType = useGame((s) => s.challengeType);
+  const flipOptions = useGame((s) => s.flipOptions);
   const hostUserId = useGame((s) => s.hostUserId);
   const seerPicks = useGame((s) => s.seerPicks);
   const statementText = useGame((s) => s.statementText);
@@ -61,7 +63,8 @@ export function Statement() {
       : undefined);
   const assignedRole: Role | null = you?.role ?? youRole ?? null;
   const role: Role = assignedRole ?? (mode === "solo" ? "solo" : "skeptic");
-  const isSeer = role === "seer";
+  const isFlip = challengeType === "flip";
+  const isSeer = role === "seer" && !isFlip;
   const isSolo = mode === "solo" || role === "solo";
   const isHost = !!user && hostUserId === user.id;
   const locked = you?.locked ?? false;
@@ -78,7 +81,8 @@ export function Statement() {
   const roleRevealRound = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!assignedRole) return;
+    // FLIP rounds ask every player directly, so there is no role card to show.
+    if (!assignedRole || challengeType === "flip") return;
     if (roleRevealRound.current === roundIndex) return;
     roleRevealRound.current = roundIndex;
     setSecretOpen(false);
@@ -121,6 +125,11 @@ export function Statement() {
 
   const handleLock = () => {
     if (!you?.pick) return;
+    if (isFlip) {
+      if (soundOn) sfx.lock();
+      lockIn(youId, you.pick, "solo");
+      return;
+    }
     lockIn(youId, you.pick, isSolo ? "solo" : undefined);
   };
 
@@ -152,7 +161,7 @@ export function Statement() {
             Round {roundIndex + 1}
             {maxRounds > 0 ? ` / ${maxRounds}` : ""}
           </div>
-          {assignedRole && <RolePill role={assignedRole} />}
+          {assignedRole && !isFlip && <RolePill role={assignedRole} />}
         </div>
 
         <div className="flex items-center gap-2">
@@ -187,12 +196,20 @@ export function Statement() {
           transition={{ duration: 0.5 }}
           className="panel relative flex min-h-0 flex-col justify-between gap-2 overflow-y-auto overflow-x-hidden p-3 sm:gap-3 sm:p-5"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="eyebrow flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
               The statement
             </div>
+            <span className="rounded-full border-2 border-ink bg-[#fff1a8] px-2.5 py-1 font-label text-[10px] uppercase tracking-[0.08em] text-ink">
+              {isFlip ? "FLIP TO FACT" : "MAP THE FICTION"}
+            </span>
           </div>
+          <p className="mt-1.5 text-xs font-semibold text-muted-foreground">
+            {isFlip
+              ? "Which Facts Today principle best flips this statement?"
+              : "Which fiction pattern is present in this statement?"}
+          </p>
 
           {statementVideoUrl ? (
             <div className="mt-3 flex min-h-0 flex-1 justify-center">
@@ -257,7 +274,7 @@ export function Statement() {
           transition={{ duration: 0.5, delay: 0.08 }}
           className="panel flex min-h-0 flex-col gap-2 overflow-y-auto overflow-x-hidden p-3 sm:gap-3 sm:p-5"
         >
-          {(isSeer || (isSolo && hasClue)) && (
+          {!isFlip && (isSeer || (isSolo && hasClue)) && (
           <button
             onClick={() => {
               if (soundOn) sfx.secret();
@@ -275,7 +292,7 @@ export function Statement() {
           )}
 
           {/* Seer: clue + own pick */}
-          {isSeer && (
+          {!isFlip && isSeer && (
             <div className="flex flex-1 flex-col justify-center gap-5">
               <div>
                 <div className="eyebrow mb-2">Your mapping</div>
@@ -297,7 +314,7 @@ export function Statement() {
           )}
 
           {/* Skeptic / multiplayer follower */}
-          {!isSeer && !isSolo && (
+          {!isFlip && !isSeer && !isSolo && (
             <>
               {!revealedSeer ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/[0.02] px-4 py-8 text-center">
@@ -362,7 +379,7 @@ export function Statement() {
           )}
 
           {/* Solo picker */}
-          {isSolo && (
+          {!isFlip && isSolo && (
             <div className="flex flex-1 flex-col justify-center gap-5">
               <div>
                 <div className="eyebrow mb-2">Your mapping</div>
@@ -379,6 +396,56 @@ export function Statement() {
             </div>
           )}
 
+          {/* FLIP TO FACT: answer directly with one Facts Today principle */}
+          {isFlip && (
+            <div className="flex flex-1 flex-col justify-center gap-4">
+              <div>
+                <div className="eyebrow mb-2">Choose the principle that flips it</div>
+                <div className="grid gap-2">
+                  {flipOptions.map((opt) => {
+                    const selected = you?.pick === opt.code;
+                    return (
+                      <motion.button
+                        key={opt.code}
+                        type="button"
+                        whileTap={locked ? undefined : { scale: 0.98 }}
+                        disabled={locked}
+                        onClick={() => handlePick(opt.code)}
+                        className={`flex items-center gap-2.5 rounded-2xl border-2 px-2.5 py-2.5 text-left transition-colors ${
+                          selected
+                            ? "border-primary bg-[#fff1a8]"
+                            : "border-ink bg-white hover:bg-[#fff6d6]"
+                        } ${locked && !selected ? "opacity-50" : ""}`}
+                      >
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#fff1a8] font-display text-sm font-extrabold text-ink">
+                          {opt.code}
+                        </span>
+                        <span className="min-w-0 flex-1 text-left">
+                          <span className="block text-[13px] font-bold leading-tight">{opt.name}</span>
+                          <span className="mt-0.5 block text-[11px] font-medium leading-snug text-muted-foreground">{opt.meaning}</span>
+                        </span>
+                        {selected && <Check className="h-4 w-4 shrink-0 text-primary" strokeWidth={3} />}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="shrink-0">
+                {locked ? (
+                  <LockedNote label="Locked in" />
+                ) : (
+                  <LockInButton
+                    disabled={!you?.pick}
+                    locked={false}
+                    onLock={handleLock}
+                    label="Flip it"
+                    lockedLabel="Flipped"
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
           {locked && waitingOn.length > 0 && (
             <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
               <span className="animate-heartbeat">Waiting for {waitingOn.length}</span>
@@ -389,7 +456,7 @@ export function Statement() {
             </div>
           )}
 
-          {isHost && !isSeer && !isSolo && (
+          {isHost && !isFlip && !isSeer && !isSolo && (
             <button
               onClick={() => {
                 if (soundOn) sfx.secret();
@@ -405,7 +472,7 @@ export function Statement() {
 
       {/* role reveal moment */}
       <AnimatePresence>
-        {showRole && assignedRole && (
+        {showRole && assignedRole && !isFlip && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

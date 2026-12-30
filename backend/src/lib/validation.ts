@@ -53,6 +53,10 @@ export const cardSchema = z.object({
   clue_type: z.enum(['none', 'text', 'image', 'video']).default('none'),
   clue_content: z.string().nullish(),
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
+  flip_principle: z.enum(['A', 'R', 'O', 'P', 'E']).nullish(),
+  flip_explanation: z.string().max(2000).nullish(),
+  audience: z.enum(['both', 'solo', 'group']).optional(),
+  challenge_type: z.enum(['auto', 'map', 'flip']).optional(),
 })
 
 export const generateCardsSchema = z.object({
@@ -61,6 +65,7 @@ export const generateCardsSchema = z.object({
   difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).default('medium'),
   category_ids: z.array(z.string()).max(20).optional(),
   topic: z.string().max(300).optional(),
+  audience: z.enum(['both', 'solo', 'group']).optional(),
 })
 
 export const bulkCreateCardsSchema = z.object({
