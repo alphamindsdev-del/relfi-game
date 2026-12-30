@@ -6,7 +6,9 @@ on:
     paths:
       - 'backend/**'
       - 'src/**'
+      - 'public/**'
       - 'package.json'
+      - 'package-lock.json'
       - 'vite.config.ts'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
@@ -14,9 +16,6 @@ on:
 jobs:
   deploy-backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
 
     steps:
       - uses: actions/checkout@v4
@@ -28,18 +27,29 @@ jobs:
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
-      - name: Install dependencies
+      - name: Install backend dependencies
+        working-directory: backend
         run: npm ci
 
-      - name: Deploy to Cloudflare Workers
+      - name: Apply D1 migrations
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           workingDirectory: backend
+          wranglerVersion: '4.113.0'
+          command: d1 migrations apply relfi-games --remote
+
+      - name: Deploy backend Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          workingDirectory: backend
+          wranglerVersion: '4.113.0'
           command: deploy
 
   deploy-frontend:
     runs-on: ubuntu-latest
+    needs: deploy-backend
 
     steps:
       - uses: actions/checkout@v4
@@ -51,14 +61,18 @@ jobs:
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: npm ci
 
       - name: Build
         run: npm run build
 
-      - name: Deploy to Cloudflare Pages
+      # The build writes a Nitro Worker config to .output/server/wrangler.json.
+      # That generated name is not the live Worker name, so set it here.
+      - name: Deploy frontend Worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
-          command: pages deploy --project-name=relfi-game --directory=dist --branch=master
+          workingDirectory: .output/server
+          wranglerVersion: '4.113.0'
+          command: deploy --name relfi-game
